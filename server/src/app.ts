@@ -876,10 +876,16 @@ export function createApp() {
     const serviceId = id(q.params.id);
     const v = z
       .object({
-        productId: z.number().int().positive(),
-        quantity,
+        productId: z.number().int().positive().optional(),
+        quantity: quantity.optional(),
         action: z.enum(["RESERVE", "CONSUME", "RELEASE"]),
       })
+      .refine(
+        (x) =>
+          x.action !== "RESERVE" ||
+          (x.productId !== undefined && x.quantity !== undefined),
+        "Indica producto y cantidad para reservar",
+      )
       .parse(q.body);
     const materialKey = v.action === "RESERVE" ? uuidKey(q) : null;
     await transaction(async (c) => {
@@ -906,20 +912,30 @@ export function createApp() {
         );
         const rows = await c.query(
           "SELECT quantity_precision FROM products WHERE id=? AND active=TRUE",
-          [v.productId],
+          [v.productId!],
         );
         if (!rows.length) fail(400, "Producto inactivo");
-        const amount = toMilli(v.quantity);
+        const amount = toMilli(v.quantity!);
         validatePrecision(amount, rows[0].quantity_precision);
         await reserve(
           c,
-          v.productId,
+          v.productId!,
           amount,
           { serviceId },
-          new Date(Date.now() + config.reservationHours * 3600000),
+          new Date(Date.now() + config.serviceReservationHours * 3600000),
         );
       } else if (v.action === "CONSUME") {
-        await consumeReservations(c, { serviceId }, q.user!.id);
+        const consumed = await consumeReservations(
+          c,
+          { serviceId },
+          q.user!.id,
+        );
+        if (!consumed)
+          fail(
+            409,
+            "No hay materiales reservados activos para consumir.",
+            "NO_ACTIVE_RESERVATIONS",
+          );
       } else
         await c.query(
           "UPDATE stock_reservations SET status='RELEASED' WHERE service_id=? AND status='ACTIVE'",

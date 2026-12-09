@@ -1067,6 +1067,19 @@ function UsersPage() {
       setBusy(false);
     }
   }
+  async function toggle(u: any) {
+    setBusy(true);
+    setMessage("");
+    try {
+      await send("/users/" + u.id + "/active", { active: !u.active });
+      setRev(rev + 1);
+      setMessage(u.active ? "Usuario desactivado." : "Usuario activado.");
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <>
       <Heading
@@ -1103,6 +1116,8 @@ function UsersPage() {
               <th>Nombre</th>
               <th>Correo</th>
               <th>Rol</th>
+              <th>Estado</th>
+              <th>Acceso</th>
             </tr>
           </thead>
           <tbody>
@@ -1111,6 +1126,20 @@ function UsersPage() {
                 <td>{u.name}</td>
                 <td>{u.email}</td>
                 <td>{labels[u.role]}</td>
+                <td>
+                  <span className={"badge " + (u.active ? "green" : "red")}>
+                    {u.active ? "Activo" : "Inactivo"}
+                  </span>
+                </td>
+                <td>
+                  <button
+                    className="text-link"
+                    disabled={busy}
+                    onClick={() => toggle(u)}
+                  >
+                    {u.active ? "Desactivar" : "Activar"}
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -1520,11 +1549,7 @@ function Services() {
   async function materialsAction(action: string) {
     setBusy(true);
     try {
-      await send("/services/" + segment + "/materials", {
-        productId: 1,
-        quantity: "1",
-        action,
-      });
+      await send("/services/" + segment + "/materials", { action });
       setRev(rev + 1);
     } catch (e) {
       setMessage((e as Error).message);

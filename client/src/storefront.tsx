@@ -49,6 +49,13 @@ function Brand() {
     </Link>
   );
 }
+function safeDecode(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
 export function Storefront() {
   const { path, settings, cart, siteError } = useApp();
   const isHome = path === "/";
@@ -141,7 +148,7 @@ export function Storefront() {
         ) : path === "/catalogo" ? (
           <Catalog />
         ) : path.startsWith("/productos/") ? (
-          <ProductPage slug={decodeURIComponent(path.slice(11))} />
+          <ProductPage slug={safeDecode(path.slice(11))} />
         ) : path === "/carrito" ? (
           <Cart />
         ) : path === "/finalizar-compra" ? (

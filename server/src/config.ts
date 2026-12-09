@@ -25,6 +25,24 @@ export const config = {
     .min(1)
     .max(720)
     .parse(process.env.RESERVATION_HOURS || 24),
+  serviceReservationHours: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(8760)
+    .parse(process.env.SERVICE_RESERVATION_HOURS || 168),
+  auditRetentionDays: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(3650)
+    .parse(process.env.AUDIT_RETENTION_DAYS || 365),
+  requestRetentionDays: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(3650)
+    .parse(process.env.REQUEST_RETENTION_DAYS || 30),
   trustProxy: (() => {
     const raw = (process.env.TRUST_PROXY ?? "1").trim().toLowerCase();
     if (["", "0", "false", "off"].includes(raw)) return false;

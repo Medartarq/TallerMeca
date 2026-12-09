@@ -375,23 +375,17 @@ test(
         assert.equal(
           (
             await request("/services/" + serviceId + "/materials", {
-              productId,
-              quantity: "1",
               action: "CONSUME",
             })
           ).status,
           204,
         );
-        assert.equal(
-          (
-            await request("/services/" + serviceId + "/materials", {
-              productId,
-              quantity: "1",
-              action: "CONSUME",
-            })
-          ).status,
-          204,
+        const repeatedConsume = await request(
+          "/services/" + serviceId + "/materials",
+          { action: "CONSUME" },
         );
+        assert.equal(repeatedConsume.status, 409);
+        assert.equal(repeatedConsume.data.code, "NO_ACTIVE_RESERVATIONS");
         let work = {
           status: "WORKING",
           workNotes: "MP ejecutado",
@@ -610,6 +604,50 @@ test(
         const adminDashboard = await request("/dashboard");
         assert.equal(adminDashboard.status, 200);
         assert.equal(typeof adminDashboard.data.amount, "number");
+        const me = (await request("/auth/me")).data;
+        assert.equal(
+          (await request("/users/" + me.id + "/active", { active: false }))
+            .status,
+          400,
+        );
+        const team = (await request("/users")).data;
+        const technician = team.find(
+          (u: any) => u.email === "tech@test.invalid",
+        );
+        assert.equal(
+          (
+            await request("/users/" + technician.id + "/active", {
+              active: false,
+            })
+          ).status,
+          204,
+        );
+        assert.equal(
+          (
+            await request("/auth/login", {
+              email: "tech@test.invalid",
+              password: "Synthetic-Password-2026",
+            })
+          ).status,
+          401,
+        );
+        assert.equal(
+          (
+            await request("/users/" + technician.id + "/active", {
+              active: true,
+            })
+          ).status,
+          204,
+        );
+        assert.equal(
+          (
+            await request("/auth/login", {
+              email: "tech@test.invalid",
+              password: "Synthetic-Password-2026",
+            })
+          ).status,
+          200,
+        );
       },
     );
     await t.test(
@@ -687,7 +725,33 @@ test(
           (x: any) => x.id === pid,
         );
         assert.equal(catalog.availableMilli, 2000);
-        assert.equal((await maintenance()).expiredOrders, 1);
+        await database().query(
+          "INSERT INTO audit_events(action,entity,created_at) VALUES('OLD_EVENT','test',DATE_SUB(UTC_TIMESTAMP(),INTERVAL 400 DAY))",
+        );
+        await database().query(
+          "INSERT INTO checkout_requests(idempotency_key,request_hash,created_at) VALUES('old-request',?,DATE_SUB(UTC_TIMESTAMP(),INTERVAL 60 DAY))",
+          ["a".repeat(64)],
+        );
+        const firstRun = await maintenance();
+        assert.equal(firstRun.expiredOrders, 1);
+        assert.ok(firstRun.auditDeleted >= 1);
+        assert.ok(firstRun.requestsDeleted >= 1);
+        assert.equal(
+          (
+            await database().query(
+              "SELECT COUNT(*) AS total FROM audit_events WHERE action='OLD_EVENT'",
+            )
+          )[0].total,
+          0,
+        );
+        assert.equal(
+          (
+            await database().query(
+              "SELECT COUNT(*) AS total FROM checkout_requests WHERE idempotency_key='old-request'",
+            )
+          )[0].total,
+          0,
+        );
         assert.equal((await maintenance()).expiredOrders, 0);
         assert.equal((await request("/sales/" + oid)).data.status, "EXPIRED");
       },

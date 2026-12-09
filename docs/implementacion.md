@@ -4,28 +4,28 @@
 
 ## Implementado
 
-| Área | Resultado |
-| --- | --- |
-| Base | Monorepo npm; Node/Express, TypeScript, React/Vite/Tailwind; mismo origen web/API. |
-| Datos | MariaDB 11.8.9 local en 3307, base nueva, migraciones versionadas y bloqueo de migración. |
-| Acceso | Inicialización única, sesiones con token hasheado, scrypt, roles, límites de intentos, cambio de contraseña y revocación. |
-| Web | Inicio, Nosotros, búsqueda/categoría/paginación de catálogo, ficha, carrito y checkout invitado. |
-| Marca | Nombre, contacto, logo por URL o archivo, color, textos y moneda antes de crear productos. |
-| Productos | SKU, categoría, marca, imagen, unidad/precisión, precio final, compatibilidad, activación y publicación. |
-| Almacenes | Múltiples almacenes, disponibilidad por canal, entradas/salidas/transferencias, reservas y movimientos. |
-| Proveedores | Datos maestros e ingresos documentados con líneas, cantidades y costos internos. |
-| Pedidos | Idempotencia, revalidación de precio, reservas atómicas, pago manual, preparación, entrega y cancelación. |
-| Devoluciones | Recepción inspeccionada con reintegro opcional y registro independiente de reembolso manual. |
-| Taller | Checklist con inventario configurable, cliente/vehículo, autorización, MP/correctivos, notas, materiales, verificación y entrega. |
-| Datos maestros | Consulta/corrección de clientes y vehículos sin reescribir snapshots históricos. |
-| Piezas vendidas | Vinculación de línea de venta entregada al servicio sin segunda salida de stock. |
-| Documentos | Impresión CSS A4 del checklist y certificados emitidos tras conformidad explícita; snapshots de datos. |
-| Evidencias | PNG/JPEG hasta 5 MB, validación de firma de archivo, medios públicos y evidencias privadas diferenciados. |
-| Operación | Auditoría, panel de indicadores y job idempotente de vencimientos/sesiones. |
+| Área            | Resultado                                                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Base            | Monorepo npm; Node/Express, TypeScript, React/Vite/Tailwind; mismo origen web/API.                                                |
+| Datos           | MariaDB 11.8.9 local en 3307, base nueva, migraciones versionadas y bloqueo de migración.                                         |
+| Acceso          | Inicialización única, sesiones con token hasheado, scrypt, roles, límites de intentos, cambio de contraseña y revocación.         |
+| Web             | Inicio, Nosotros, búsqueda/categoría/paginación de catálogo, ficha, carrito y checkout invitado.                                  |
+| Marca           | Nombre, contacto, logo por URL o archivo, color, textos y moneda antes de crear productos.                                        |
+| Productos       | SKU, categoría, marca, imagen, unidad/precisión, precio final, compatibilidad, activación y publicación.                          |
+| Almacenes       | Múltiples almacenes, disponibilidad por canal, entradas/salidas/transferencias, reservas y movimientos.                           |
+| Proveedores     | Datos maestros e ingresos documentados con líneas, cantidades y costos internos.                                                  |
+| Pedidos         | Idempotencia, revalidación de precio, reservas atómicas, pago manual, preparación, entrega y cancelación.                         |
+| Devoluciones    | Recepción inspeccionada con reintegro opcional y registro independiente de reembolso manual.                                      |
+| Taller          | Checklist con inventario configurable, cliente/vehículo, autorización, MP/correctivos, notas, materiales, verificación y entrega. |
+| Datos maestros  | Consulta/corrección de clientes y vehículos sin reescribir snapshots históricos.                                                  |
+| Piezas vendidas | Vinculación de línea de venta entregada al servicio sin segunda salida de stock.                                                  |
+| Documentos      | Impresión CSS A4 del checklist y certificados emitidos tras conformidad explícita; snapshots de datos.                            |
+| Evidencias      | PNG/JPEG hasta 5 MB, validación de firma de archivo, medios públicos y evidencias privadas diferenciados.                         |
+| Operación       | Auditoría, panel de indicadores, job idempotente de vencimientos/sesiones y retención de auditoría y claves idempotentes.         |
 
 ## Verificación
 
-Build de producción aprobado para contratos, backend y frontend. **19 pruebas aprobadas, 0 fallidas y 0 omitidas**, incluidas integración y concurrencia sobre MariaDB 11.8.9. Las pruebas crean una base temporal aislada, aplican las tres migraciones y verifican acceso, publicación, precio, stock concurrente, checkout idempotente, pago/entrega, taller completo, devoluciones, piezas vendidas, certificado, roles, transferencias, vencimientos, imágenes e ingresos con proveedor. La auditoría de dependencias de producción reportó **0 vulnerabilidades conocidas** en la consulta realizada.
+Build de producción aprobado para contratos, backend y frontend. **19 pruebas aprobadas, 0 fallidas y 0 omitidas**, incluidas integración y concurrencia sobre MariaDB 11.8.9. Las pruebas crean una base temporal aislada, aplican las cuatro migraciones y verifican acceso, publicación, precio, stock concurrente, checkout idempotente, pago/entrega, taller completo, devoluciones, piezas vendidas, certificado, roles, transferencias, vencimientos, imágenes e ingresos con proveedor. La auditoría de dependencias de producción reportó **0 vulnerabilidades conocidas** en la consulta realizada.
 
 Se revisaron en navegador la página de Inicio, navegación al catálogo, acceso, dashboard autenticado, editor de productos y configuración. Esto no constituye una prueba exhaustiva de todos los tamaños de pantalla ni de cada formulario.
 

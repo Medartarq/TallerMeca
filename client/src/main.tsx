@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Provider, useApp } from "./lib";
 import { Storefront } from "./storefront";
 import { Admin, Access } from "./admin";
+import { ErrorBoundary } from "./error-boundary";
 import "./styles.css";
 function App() {
   const { path } = useApp();
@@ -16,8 +17,10 @@ function App() {
 }
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Provider>
-      <App />
-    </Provider>
+    <ErrorBoundary>
+      <Provider>
+        <App />
+      </Provider>
+    </ErrorBoundary>
   </StrictMode>,
 );

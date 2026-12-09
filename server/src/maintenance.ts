@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { database, transaction, closeDatabase, audit } from "./db.js";
+import { config } from "./config.js";
 export async function maintenance() {
   const rows = await database().query(
     "SELECT id FROM sales_orders WHERE status IN ('PENDING','CONFIRMED','READY') AND expires_at<=UTC_TIMESTAMP() AND payment_cents=0 ORDER BY id LIMIT 500",
@@ -37,7 +38,20 @@ export async function maintenance() {
   await database().query(
     "DELETE FROM auth_attempts WHERE window_start<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY)",
   );
-  return { expiredOrders: expired };
+  const auditResult = await database().query(
+    `DELETE FROM audit_events WHERE created_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL ${config.auditRetentionDays} DAY) LIMIT 5000`,
+  );
+  const checkoutResult = await database().query(
+    `DELETE FROM checkout_requests WHERE created_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL ${config.requestRetentionDays} DAY) LIMIT 5000`,
+  );
+  const operationResult = await database().query(
+    `DELETE FROM operation_requests WHERE created_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL ${config.requestRetentionDays} DAY) LIMIT 5000`,
+  );
+  return {
+    expiredOrders: expired,
+    auditDeleted: auditResult.affectedRows,
+    requestsDeleted: checkoutResult.affectedRows + operationResult.affectedRows,
+  };
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1])
   maintenance()

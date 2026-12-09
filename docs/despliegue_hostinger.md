@@ -20,7 +20,10 @@ Aplicar `npm run migrate:deploy` como paso explícito del despliegue **después 
 | DB_CONNECTION_LIMIT             | Pool acorde al plan, inicialmente 5.                                                                                                |
 | SESSION_COOKIE_NAME             | Nombre único por instalación. Cookies HttpOnly, SameSite=Lax y Secure en producción.                                                |
 | TRUST_PROXY                     | Número de proxies de confianza delante de Node (por defecto 1). Usar 0 o false si la aplicación recibe las conexiones directamente. |
-| RESERVATION_HOURS               | Duración de reserva de pedidos sin pago y materiales de taller, 1 a 720 horas.                                                      |
+| RESERVATION_HOURS               | Duración de la reserva de pedidos sin pago, 1 a 720 horas.                                                                          |
+| SERVICE_RESERVATION_HOURS       | Duración de la reserva de materiales del taller (por defecto 168 horas).                                                            |
+| AUDIT_RETENTION_DAYS            | Días que se conservan los eventos de auditoría antes de la limpieza programada (por defecto 365).                                   |
+| REQUEST_RETENTION_DAYS          | Días que se conservan las claves idempotentes ya procesadas (por defecto 30).                                                       |
 | BOOTSTRAP_TOKEN                 | Token aleatorio temporal de al menos 32 caracteres para crear el primer administrador. Retirar después.                             |
 | UPLOAD_DIR                      | Ruta absoluta privada y persistente fuera del directorio reemplazado al desplegar.                                                  |
 

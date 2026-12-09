@@ -134,6 +134,7 @@ export async function consumeReservations(
       userId,
     );
   }
+  return rows.length;
 }
 export function validatePrecision(q: number, precision: number) {
   if (q % 10 ** (3 - precision) !== 0)
