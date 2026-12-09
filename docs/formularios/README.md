@@ -21,7 +21,7 @@ Los archivos Markdown son las versiones editables de contenido:
 
 ## Qué se identificó en el original y dónde quedó
 
-Fuente: [H3D416 CHECK LIST - 5K.pdf](../H3D416%20CHECK%20LIST%20-%205K.pdf), una página escaneada titulada «Orden de servicio - Autonort». Véase el [desglose documental](../checklist.md).
+Fuente: una página escaneada titulada «Orden de servicio - Autonort», usada como referencia para el diseño de estas plantillas. El documento original no se incluye en este repositorio porque contiene datos personales.
 
 | Bloque original | Destino |
 | --- | --- |
