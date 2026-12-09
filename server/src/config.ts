@@ -1,0 +1,28 @@
+import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+dotenv.config({ path: fileURLToPath(new URL("../../.env", import.meta.url)) });
+export const config = {
+  production: process.env.NODE_ENV === "production",
+  port: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .parse(process.env.PORT || 3000),
+  origin: z
+    .string()
+    .url()
+    .parse(process.env.APP_ORIGIN || "http://localhost:5173")
+    .replace(/\/$/, ""),
+  cookie: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,100}$/)
+    .parse(process.env.SESSION_COOKIE_NAME || "gestion_taller_session"),
+  reservationHours: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(720)
+    .parse(process.env.RESERVATION_HOURS || 24),
+};

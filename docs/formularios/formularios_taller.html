@@ -1,0 +1,163 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Formularios de taller</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e8edf1;font:13px Arial;color:#172936}
+nav{padding:16px;background:#172936;color:white;position:sticky;top:0}button{padding:9px 16px;margin-right:10px}
+.page{background:white;max-width:950px;margin:24px auto;padding:35px;box-shadow:0 3px 15px #bcc7cf}
+h1{font-size:25px;margin:8px 0}h2{font-size:15px;border-bottom:2px solid #1d6576;padding-bottom:5px;margin-top:22px}
+p{line-height:1.5}.meta{color:#54707c;font-size:12px}table{border-collapse:collapse;width:100%;table-layout:fixed}
+th,td{border:1px solid #bbc9d1;padding:7px;vertical-align:top;overflow-wrap:anywhere}th{background:#e9f1f3;text-align:left}
+td[contenteditable]{min-height:28px;background:#fbfdff;outline-color:#1d6576}td[contenteditable]:empty:before{content:' ';white-space:pre}
+[contenteditable]:focus{background:#fff9d9}footer{font-size:11px;margin-top:15px;color:#54707c}
+@page{size:A4;margin:12mm}@media print{body{background:white;font-size:9px}nav{display:none}.page{padding:0;margin:0;box-shadow:none;max-width:none;break-after:page}.page:last-child{break-after:auto}h1{font-size:18px}h2{font-size:11px;margin-top:10px}th,td{padding:4px}tr{break-inside:avoid}td[contenteditable]{background:white}footer{font-size:9px}}
+</style><nav><button onclick="window.print()">Imprimir / guardar PDF</button><button onclick="downloadCopy()">Descargar copia completada</button>Editar directamente las celdas. Guardar una copia por expediente.</nav>
+<section class="page"><div class="meta">FORMULARIOS DE TALLER / F01 / V1.0</div><h1>Recepción y orden de servicio</h1><p>Documento inicial. Abrir un expediente por servicio; usar su número en todas las hojas relacionadas.</p>
+<h2>Taller y expediente</h2><table><thead><tr><th>Campo</th><th>Dato</th></tr></thead><tbody>
+<tr><td>Taller / razón social</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Identificación fiscal / sucursal</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Dirección / teléfono / correo</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Expediente / orden N.º</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Fecha y hora de recepción / asesor</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Entrega estimada: fecha y hora</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Cliente y vehículo</h2><table><thead><tr><th>Campo</th><th>Dato</th></tr></thead><tbody>
+<tr><td>Propietario / solicitante / persona autorizada</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Documento / identificación fiscal</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Dirección / teléfono / correo</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Facturar a / forma de pago</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Placa / marca / modelo</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Año / color / motor / VIN o chasis</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Odómetro de ingreso (km)</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Solicitud y condiciones</h2><table><thead><tr><th>Campo</th><th>Dato</th></tr></thead><tbody>
+<tr><td>Tipo: MP / correctivo / diagnóstico / otro</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Intervalo nominal de MP / plan aplicable</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Trabajos solicitados / síntomas declarados</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Observaciones / objetos de valor declarados</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Lavado / cliente espera / desarme: Sí, No o No aplica</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Costo estimado / moneda / alcance autorizado</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Autorización de ingreso</h2><table><thead><tr><th>Registro</th><th>Dato / firma</th></tr></thead><tbody>
+<tr><td>Trabajos y materiales autorizados (referenciar detalle o presupuesto)</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Prueba de circulación autorizada: Sí / No / condiciones</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Cliente o persona autorizada: nombre / documento / fecha / firma</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Responsable de recepción: nombre / firma</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<footer>Completar solo lo aplicable. Identificar responsable, fecha y evidencias. Conservar junto al checklist inicial.</footer></section>
+<section class="page"><div class="meta">FORMULARIOS DE TALLER / F02 / V1.0</div><h1>Inventario y estado del vehículo</h1><p>Completar al recibir la unidad y comparar al entregar. Vacío significa sin registrar; no equivale a conformidad.</p>
+<h2>Referencia</h2><table><thead><tr><th>Expediente / orden N.º</th><th>Placa</th><th>Fecha / responsable</th></tr></thead><tbody>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Inventario configurable</h2><table><thead><tr><th>Elemento / grupo (detallar excepciones)</th><th>Sí / No / N.A.</th><th>Observaciones / cantidad</th></tr></thead><tbody>
+<tr><td>Documentos del vehículo / vigencia</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Manual / libreta de servicio</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Llaves / control remoto</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Seguro de ruedas / seguro de vasos</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Manijas / perillas / botones</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Radio / pantalla / accesorios</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Encendedor / cenicero</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Claxon / bocina</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Luces interiores / salón / lectura</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Espejos interiores / exteriores</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Luces exteriores / faros / direccionales</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Antena / plumillas / brazos</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Parabrisas / cristales</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Emblemas / copas / tapas de ruedas</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Tapas de aceite / radiador / combustible</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Gata / palanca / estuche / herramientas</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Llave de ruedas / llave de boca / alicates / desarmador</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Llanta de repuesto / tacos</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Triángulo / conos / botiquín / extintor</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Alarma / sirena</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Batería / cables / remolque</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Tapas de maletera / cartón / otros accesorios</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Otros (especificar)</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Estado físico y evidencias</h2><table><thead><tr><th>Zona / pieza</th><th>Marca A / X / O / F</th><th>Detalle / foto N.º</th></tr></thead><tbody>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Mediciones y seguridad</h2><table><thead><tr><th>Registro</th><th>Dato</th></tr></thead><tbody>
+<tr><td>Combustible de ingreso: vacío / 1/4 / 1/2 / 3/4 / lleno</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Profundidad (mm): del. izq. / del. der. / post. izq. / post. der. / repuesto</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Alfombras: originales / sujeción / superpuestas / sobre pedales / otro</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Pintura / carrocería / aros / tapiz / evidencias adjuntas</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Cliente participa en inventario: Sí / No; vehículo limpio: Sí / No</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Cliente y receptor: nombres / fecha / firmas</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<footer>Estado físico: A = arañado; X = dañado; O = doblado; F = faltante. Adjuntar fotos o croquis numerados.</footer></section>
+<section class="page"><div class="meta">FORMULARIOS DE TALLER / F03 / V1.0</div><h1>Trabajo y evaluación de correctivos</h1><p>Vincular al checklist inicial. La evaluación de correctivos no acredita ejecución ni aprobación final.</p>
+<h2>Referencia y asignación</h2><table><thead><tr><th>Campo</th><th>Dato</th></tr></thead><tbody>
+<tr><td>Expediente / orden N.º / placa</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Técnico 1 / técnico 2 / responsable</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Inicio: fecha y hora / término: fecha y hora</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Tipo de atención / intervalo MP / versión del plan</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Operaciones de mantenimiento preventivo (cuando aplique)</h2><table><thead><tr><th>Operación / material / cantidad</th><th>Estado / responsable / fecha</th></tr></thead><tbody>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Evaluación de correctivos (cuando aplique)</h2><table><thead><tr><th>Avería / evidencia</th><th>Prioridad definida por taller</th><th>Repuestos / cantidad</th><th>Mano de obra</th></tr></thead><tbody>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Autorización y ejecución</h2><table><thead><tr><th>Campo</th><th>Dato</th></tr></thead><tbody>
+<tr><td>Presupuesto / alcance / monto / moneda</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Autorización adicional: cliente / fecha / medio / referencia</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Trabajos ejecutados / materiales realmente usados</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Pendientes / trabajos no autorizados / motivo</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Entrega reprogramada / nuevo costo / comunicación al cliente</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Verificación técnica</h2><table><thead><tr><th>Registro</th><th>Resultado / responsable / fecha</th></tr></thead><tbody>
+<tr><td>Comprobaciones y pruebas realizadas</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Resultado / observaciones / pendientes</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Documentos relacionados: informe / certificado (si corresponde)</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<footer>Completar solo lo aplicable. Identificar responsable, fecha y evidencias. Conservar junto al checklist inicial.</footer></section>
+<section class="page"><div class="meta">FORMULARIOS DE TALLER / F04 / V1.0</div><h1>Preentrega, entrega y seguimiento</h1><p>Cerrar el expediente iniciado por el checklist. Registrar pendientes y explicaciones antes de la firma de retiro.</p>
+<h2>Referencia</h2><table><thead><tr><th>Expediente / orden N.º</th><th>Placa</th><th>Fecha / responsable</th></tr></thead><tbody>
+<tr><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Confirmación de preentrega</h2><table><thead><tr><th>Comprobación</th><th>Sí / No / N.A.</th><th>Observaciones</th></tr></thead><tbody>
+<tr><td>Limpieza exterior e interior</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Cortesías / elementos de protección retirados</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Posición de espejos / ajustes de radio</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Repuestos usados en bolsa / disposición acordada</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Alfombras sujetas y colocadas correctamente</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Inventario contrastado con la recepción</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Cliente participa / vehículo limpio</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Trabajos y pendientes explicados</td><td contenteditable="true" aria-label="Dato por completar"></td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Condición de salida</h2><table><thead><tr><th>Campo</th><th>Dato</th></tr></thead><tbody>
+<tr><td>Odómetro de salida (km) / combustible de salida</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Diferencias de inventario / estado físico / fotos</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Alfombras: originales / sujeción / condición / recomendación</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Cliente retira repuestos usados: Sí / No / detalle</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Costo final / moneda / referencia de comprobante</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Próximo servicio explicado: intervalo / fecha / plan / condiciones</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Cliente desea renovar vehículo: Sí / No / No consultado (opcional)</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Entrega y conformidad</h2><table><thead><tr><th>Registro</th><th>Dato / firma</th></tr></thead><tbody>
+<tr><td>Fecha y hora efectiva de entrega / persona que retira</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Trabajos, condiciones de retiro y explicaciones recibidas</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Observaciones o reservas del cliente</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Cliente o persona autorizada: nombre / documento / firma</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Responsable de entrega: nombre / firma</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<h2>Seguimiento posservicio</h2><table><thead><tr><th>Registro</th><th>Dato</th></tr></thead><tbody>
+<tr><td>Seguimiento acordado: Sí / No; fecha / hora</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+<tr><td>Teléfono / correo / responsable / resultado</td><td contenteditable="true" aria-label="Dato por completar"></td></tr>
+</tbody></table>
+<footer>Completar solo lo aplicable. Identificar responsable, fecha y evidencias. Conservar junto al checklist inicial.</footer></section>
+<script>
+function downloadCopy(){
+ const copy=document.documentElement.cloneNode(true);
+ copy.querySelectorAll('[contenteditable]').forEach(el=>el.setAttribute('contenteditable','true'));
+ const blob=new Blob(['<!doctype html>\n'+copy.outerHTML],{type:'text/html;charset=utf-8'});
+ const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='expediente-taller.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+</script></html>

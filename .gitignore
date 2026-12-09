@@ -1,0 +1,22 @@
+node_modules/
+**/dist/
+.env
+.env.*
+!.env.example
+data/
+coverage/
+tmp/
+output/
+*.tsbuildinfo
+
+# Documentos fuente con datos personales o de terceros: no se publican
+docs/analisis/
+docs/H3D416 CHECK LIST - 5K.pdf
+docs/*.jpeg
+docs/analisis_documental_gestion_taller.md
+docs/certificado_mantenimiento_operatividad.md
+docs/hoja_control_calidad.md
+docs/mantenimiento_preventivo_correctivo.md
+docs/checklist.md
+docs/README.md
+docs/verificacion_local.json
