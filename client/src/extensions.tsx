@@ -327,8 +327,8 @@ export function ServiceExtras({
           <h2>Piezas vendidas vinculadas (sin otra salida)</h2>
           {sold.map((x) => (
             <p key={x.id}>
-              PV-{x.order_id} · {x.sku} {x.name} · {fromMilli(x.quantity_milli)}{" "}
-              {x.unit}
+              {x.sale_prefix || "PV"}-{x.order_id} · {x.sku} {x.name} ·{" "}
+              {fromMilli(x.quantity_milli)} {x.unit}
             </p>
           ))}
         </section>

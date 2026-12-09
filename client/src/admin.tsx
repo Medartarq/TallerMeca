@@ -390,7 +390,8 @@ function Dashboard() {
                   <tr key={s.id}>
                     <td>
                       <Link to={"/app/services/" + s.id}>
-                        OT-{String(s.id).padStart(6, "0")}
+                        {s.order_prefix || settings.orderPrefix}-
+                        {String(s.id).padStart(6, "0")}
                       </Link>
                       <small>{s.customer}</small>
                     </td>
@@ -715,6 +716,12 @@ function Inventory() {
   const { data: products } = useData<Product[]>("/products", rev);
   const { data: warehouses } = useData<any[]>("/warehouses", rev);
   const [kind, setKind] = useState("IN");
+  const [warehouseForm, setWarehouseForm] = useState<{
+    id?: number;
+    name: string;
+    webEnabled: boolean;
+    active: boolean;
+  } | null>(null);
   async function move(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -745,6 +752,57 @@ function Inventory() {
       setBusy(false);
     }
   }
+  async function saveWarehouse(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!warehouseForm) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (warehouseForm.id)
+        await send(
+          "/warehouses/" + warehouseForm.id,
+          {
+            name: warehouseForm.name,
+            webEnabled: warehouseForm.webEnabled,
+            active: warehouseForm.active,
+          },
+          "PUT",
+        );
+      else
+        await send("/warehouses", {
+          name: warehouseForm.name,
+          webEnabled: warehouseForm.webEnabled,
+        });
+      setRev(rev + 1);
+      setWarehouseForm(null);
+      setMessage(warehouseForm.id ? "Almacén actualizado." : "Almacén creado.");
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function toggleWarehouse(w: any) {
+    setBusy(true);
+    setMessage("");
+    try {
+      await send(
+        "/warehouses/" + w.id,
+        {
+          name: w.name,
+          webEnabled: Boolean(w.web_enabled),
+          active: !w.active,
+        },
+        "PUT",
+      );
+      setRev(rev + 1);
+      setMessage(w.active ? "Almacén desactivado." : "Almacén activado.");
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <>
       <Heading
@@ -759,27 +817,135 @@ function Inventory() {
       {user!.role === "ADMIN" && (
         <section className="panel">
           <div className="panel-head">
-            <h2>Registrar movimiento</h2>
+            <h2>Almacenes</h2>
             <button
               className="text-link"
-              onClick={async () => {
-                const name = prompt("Nombre del nuevo almacén");
-                if (name)
-                  try {
-                    await send("/warehouses", {
-                      name,
-                      webEnabled: confirm(
-                        "¿Este almacén atenderá pedidos web?",
-                      ),
-                    });
-                    setRev(rev + 1);
-                  } catch (e) {
-                    setMessage((e as Error).message);
-                  }
-              }}
+              onClick={() =>
+                setWarehouseForm({
+                  name: "",
+                  webEnabled: true,
+                  active: true,
+                })
+              }
             >
-              <Plus size={16} /> Almacén
+              <Plus size={16} /> Nuevo almacén
             </button>
+          </div>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Pedidos web</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {warehouses?.map((w) => (
+                  <tr key={w.id}>
+                    <td>{w.name}</td>
+                    <td>{w.web_enabled ? "Sí" : "No"}</td>
+                    <td>
+                      <span className={"badge " + (w.active ? "green" : "red")}>
+                        {w.active ? "Activo" : "Inactivo"}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="action-row">
+                        <button
+                          className="text-link"
+                          onClick={() =>
+                            setWarehouseForm({
+                              id: w.id,
+                              name: w.name,
+                              webEnabled: Boolean(w.web_enabled),
+                              active: Boolean(w.active),
+                            })
+                          }
+                        >
+                          Editar
+                        </button>
+                        <button
+                          className="text-link"
+                          disabled={busy}
+                          onClick={() => toggleWarehouse(w)}
+                        >
+                          {w.active ? "Desactivar" : "Activar"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {warehouseForm && (
+            <form onSubmit={saveWarehouse} className="form-grid stock-form">
+              <Field label="Nombre del almacén">
+                <input
+                  required
+                  minLength={2}
+                  maxLength={100}
+                  value={warehouseForm.name}
+                  onChange={(e) =>
+                    setWarehouseForm({
+                      ...warehouseForm,
+                      name: e.target.value,
+                    })
+                  }
+                />
+              </Field>
+              <div className="check-row">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={warehouseForm.webEnabled}
+                    onChange={(e) =>
+                      setWarehouseForm({
+                        ...warehouseForm,
+                        webEnabled: e.target.checked,
+                      })
+                    }
+                  />
+                  Atiende pedidos web
+                </label>
+                {warehouseForm.id && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={warehouseForm.active}
+                      onChange={(e) =>
+                        setWarehouseForm({
+                          ...warehouseForm,
+                          active: e.target.checked,
+                        })
+                      }
+                    />
+                    Almacén activo
+                  </label>
+                )}
+              </div>
+              <div className="action-row">
+                <button className="btn primary" disabled={busy}>
+                  {warehouseForm.id ? "Guardar almacén" : "Crear almacén"}
+                </button>
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => setWarehouseForm(null)}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
+      {user!.role === "ADMIN" && (
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Registrar movimiento</h2>
           </div>
           <form onSubmit={move} className="form-grid stock-form">
             <Field label="Producto">
@@ -803,21 +969,25 @@ function Inventory() {
             </Field>
             <Field label="Almacén de origen / ingreso">
               <select required name="warehouseId">
-                {warehouses?.map((w) => (
-                  <option value={w.id} key={w.id}>
-                    {w.name}
-                  </option>
-                ))}
+                {warehouses
+                  ?.filter((w) => w.active)
+                  .map((w) => (
+                    <option value={w.id} key={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
               </select>
             </Field>
             {kind === "TRANSFER" && (
               <Field label="Almacén destino">
                 <select required name="targetWarehouseId">
-                  {warehouses?.map((w) => (
-                    <option value={w.id} key={w.id}>
-                      {w.name}
-                    </option>
-                  ))}
+                  {warehouses
+                    ?.filter((w) => w.active)
+                    .map((w) => (
+                      <option value={w.id} key={w.id}>
+                        {w.name}
+                      </option>
+                    ))}
                 </select>
               </Field>
             )}
@@ -992,11 +1162,12 @@ function SettingsPage() {
             ["hours", "Horario"],
             ["logoUrl", "Logo (URL HTTPS)"],
             ["primaryColor", "Color principal"],
-            ["orderPrefix", "Prefijo de órdenes"],
+            ["orderPrefix", "Prefijo de órdenes de servicio"],
+            ["salePrefix", "Prefijo de pedidos de venta"],
           ].map(([key, title]) => (
             <Field key={key} label={title}>
               <input
-                required={["name", "orderPrefix"].includes(key)}
+                required={["name", "orderPrefix", "salePrefix"].includes(key)}
                 type={key === "primaryColor" ? "color" : "text"}
                 value={form[key]}
                 onChange={(e) => setForm({ ...form, [key]: e.target.value })}
@@ -1231,7 +1402,10 @@ function Sales() {
         eyebrow="VENTAS Y PEDIDOS"
         title={
           orderId
-            ? "Pedido PV-" + String(orderId).padStart(6, "0")
+            ? "Pedido " +
+              (data?.sale_prefix || "PV") +
+              "-" +
+              String(orderId).padStart(6, "0")
             : "Del catálogo a tus manos."
         }
         description="Confirmación, pago manual y retiro en tienda."
@@ -1388,7 +1562,10 @@ function Sales() {
                       onClick={() => navigate("/app/sales/" + o.id)}
                     >
                       <td>
-                        <b>PV-{String(o.id).padStart(6, "0")}</b>
+                        <b>
+                          {o.sale_prefix || "PV"}-
+                          {String(o.id).padStart(6, "0")}
+                        </b>
                         <small>{o.customer_name}</small>
                       </td>
                       <td>{date(o.created_at)}</td>
@@ -1942,7 +2119,8 @@ function Services() {
                   >
                     <td>
                       <b>
-                        {settings.orderPrefix}-{String(s.id).padStart(6, "0")}
+                        {s.order_prefix || settings.orderPrefix}-
+                        {String(s.id).padStart(6, "0")}
                       </b>
                       <small>{s.customer}</small>
                     </td>
@@ -1969,6 +2147,7 @@ function Services() {
   );
 }
 function PrintChecklist({ service: s }: { service: any }) {
+  const { settings } = useApp();
   const v = s.snapshot,
     w = s.workshop;
   return (
@@ -1984,7 +2163,8 @@ function PrintChecklist({ service: s }: { service: any }) {
         <div>
           <b>CHECKLIST / ORDEN DE SERVICIO</b>
           <p>
-            {w.orderPrefix}-{String(s.id).padStart(6, "0")} · {v.plate}
+            {w.orderPrefix || settings.orderPrefix}-
+            {String(s.id).padStart(6, "0")} · {v.plate}
           </p>
         </div>
       </header>

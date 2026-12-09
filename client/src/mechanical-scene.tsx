@@ -18,7 +18,7 @@ export function MechanicalScene({ accent }: { accent: string }) {
     let disposed = false,
       frame = 0,
       cleanup = () => {};
-    import("three")
+    import("./mechanical-three")
       .then((T) => {
         if (disposed) return;
         let renderer: InstanceType<typeof T.WebGLRenderer>;

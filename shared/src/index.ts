@@ -86,6 +86,9 @@ export const settingsSchema = z.object({
   authorizationText: text(3000),
   deliveryText: text(3000),
   orderPrefix: text(12).regex(/^[A-Z0-9-]+$/),
+  salePrefix: text(12)
+    .regex(/^[A-Z0-9-]+$/)
+    .default("PV"),
 });
 export const settingsUpdateSchema = settingsSchema.refine(
   (v) =>
@@ -113,6 +116,7 @@ export const defaultSettings = settingsSchema.parse({
   deliveryText:
     "Se explicaron los trabajos realizados, las observaciones y el próximo servicio.",
   orderPrefix: "OT",
+  salePrefix: "PV",
 });
 export const checkoutSchema = z
   .object({

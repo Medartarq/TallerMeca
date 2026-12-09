@@ -485,7 +485,7 @@ operations.post("/services/:id/sold-materials", operator, async (q, r) => {
 operations.get("/services/:id/sold-materials", async (q, r) =>
   r.json(
     await database().query(
-      "SELECT m.*,l.name,l.sku,l.unit,l.order_id FROM service_sold_materials m JOIN sales_lines l ON l.id=m.sales_line_id WHERE m.service_id=?",
+      "SELECT m.*,l.name,l.sku,l.unit,l.order_id,JSON_UNQUOTE(JSON_EXTRACT(o.settings_snapshot,'$.salePrefix')) AS sale_prefix FROM service_sold_materials m JOIN sales_lines l ON l.id=m.sales_line_id JOIN sales_orders o ON o.id=l.order_id WHERE m.service_id=?",
       [id(q.params.id)],
     ),
   ),

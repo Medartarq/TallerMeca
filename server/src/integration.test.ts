@@ -486,6 +486,10 @@ test(
           ).status,
           204,
         );
+        const sold = (
+          await request("/services/" + next.data.id + "/sold-materials")
+        ).data;
+        assert.equal(sold[0].sale_prefix, "PV");
         assert.equal(
           (
             await request("/sales/" + orderId + "/returns", v, {
@@ -528,12 +532,13 @@ test(
           (
             await request(
               "/settings",
-              { ...settings, name: "Marca cambiada" },
+              { ...settings, salePrefix: "PX", name: "Marca cambiada" },
               { method: "PUT" },
             )
           ).status,
           200,
         );
+        assert.equal((await request("/settings")).data.salePrefix, "PX");
         const cert = (await request("/services/" + serviceId + "/certificates"))
           .data[0];
         assert.equal(cert.snapshot.workshop.name, "Mi taller");
@@ -666,6 +671,27 @@ test(
           webEnabled: true,
         });
         assert.equal(w.status, 201);
+        const warehouseId = w.data.id;
+        assert.equal(
+          (
+            await request(
+              "/warehouses/" + warehouseId,
+              {
+                name: "Secundario renombrado",
+                webEnabled: true,
+                active: true,
+              },
+              { method: "PUT" },
+            )
+          ).status,
+          204,
+        );
+        const listed = (await request("/warehouses")).data.find(
+          (x: any) => x.id === warehouseId,
+        );
+        assert.equal(listed.name, "Secundario renombrado");
+        assert.equal(listed.web_enabled, 1);
+        assert.equal(listed.active, 1);
         assert.equal(
           (
             await request(
@@ -712,6 +738,7 @@ test(
           key,
         });
         assert.equal(o.status, 201);
+        assert.match(o.data.number, /^PX-\d{6}$/);
         const oid = Number(o.data.number.slice(3));
         await database().query(
           "UPDATE sales_orders SET expires_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 MINUTE) WHERE id=?",
@@ -754,6 +781,36 @@ test(
         );
         assert.equal((await maintenance()).expiredOrders, 0);
         assert.equal((await request("/sales/" + oid)).data.status, "EXPIRED");
+        assert.equal(
+          (
+            await request(
+              "/warehouses/" + warehouseId,
+              {
+                name: "Secundario renombrado",
+                webEnabled: true,
+                active: false,
+              },
+              { method: "PUT" },
+            )
+          ).status,
+          204,
+        );
+        assert.equal(
+          (
+            await request(
+              "/inventory/movements",
+              {
+                productId: pid,
+                warehouseId,
+                quantity: "1",
+                kind: "IN",
+                reason: "Ingreso a almacén inactivo",
+              },
+              { key: randomUUID() },
+            )
+          ).status,
+          409,
+        );
       },
     );
     await t.test(

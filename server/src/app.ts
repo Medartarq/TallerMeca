@@ -298,7 +298,7 @@ export function createApp() {
         fail(409, "La clave de solicitud ya fue utilizada con otros datos");
       if (requests[0].order_id) {
         const old = await c.query(
-          "SELECT id,public_token,total_cents,currency FROM sales_orders WHERE id=?",
+          "SELECT id,public_token,total_cents,currency,JSON_UNQUOTE(JSON_EXTRACT(settings_snapshot,'$.salePrefix')) AS salePrefix FROM sales_orders WHERE id=?",
           [requests[0].order_id],
         );
         return old[0];
@@ -370,10 +370,11 @@ export function createApp() {
         public_token: token,
         total_cents: total,
         currency: site.currency,
+        salePrefix: site.salePrefix,
       };
     });
     r.status(201).json({
-      number: "PV-" + String(output.id).padStart(6, "0"),
+      number: output.salePrefix + "-" + String(output.id).padStart(6, "0"),
       totalCents: output.total_cents,
       currency: output.currency,
       message:
@@ -513,11 +514,58 @@ export function createApp() {
     const v = z
       .object({ name: text(100).min(2), webEnabled: z.boolean() })
       .parse(q.body);
-    const result = await database().query(
-      "INSERT INTO warehouses(name,web_enabled) VALUES(?,?)",
-      [v.name, v.webEnabled],
-    );
-    r.status(201).json({ id: result.insertId });
+    const newId = await transaction(async (c) => {
+      const result = await c.query(
+        "INSERT INTO warehouses(name,web_enabled) VALUES(?,?)",
+        [v.name, v.webEnabled],
+      );
+      await audit(
+        c,
+        q.user!.id,
+        "WAREHOUSE_CREATED",
+        "warehouse",
+        result.insertId,
+      );
+      return result.insertId;
+    });
+    r.status(201).json({ id: newId });
+  });
+  app.put("/api/v1/warehouses/:id", admin, async (q, r) => {
+    const warehouseId = id(q.params.id);
+    const v = z
+      .object({
+        name: text(100).min(2),
+        webEnabled: z.boolean(),
+        active: z.boolean(),
+      })
+      .parse(q.body);
+    await transaction(async (c) => {
+      const rows = await c.query(
+        "SELECT id,active FROM warehouses WHERE id=? FOR UPDATE",
+        [warehouseId],
+      );
+      if (!rows.length) fail(404, "Almacén no encontrado");
+      if (rows[0].active && !v.active) {
+        const active = await c.query(
+          "SELECT id FROM warehouses WHERE active=TRUE FOR UPDATE",
+        );
+        if (active.length < 2)
+          fail(409, "Conservar al menos un almacén activo");
+      }
+      await c.query(
+        "UPDATE warehouses SET name=?,web_enabled=?,active=? WHERE id=?",
+        [v.name, v.webEnabled, v.active, warehouseId],
+      );
+      await audit(
+        c,
+        q.user!.id,
+        "WAREHOUSE_UPDATED",
+        "warehouse",
+        warehouseId,
+        { active: v.active, webEnabled: v.webEnabled },
+      );
+    });
+    r.status(204).end();
   });
   app.get("/api/v1/inventory", operator, async (_q, r) => {
     const balances = await database().query(
@@ -562,6 +610,18 @@ export function createApp() {
         [input.productId],
       );
       if (!rows.length) fail(404, "Producto inactivo");
+      const requiredWarehouses =
+        input.kind === "TRANSFER"
+          ? [input.warehouseId, input.targetWarehouseId!]
+          : [input.warehouseId];
+      const activeWarehouses = await c.query(
+        `SELECT id FROM warehouses WHERE id IN (${requiredWarehouses
+          .map(() => "?")
+          .join(",")}) AND active=TRUE`,
+        requiredWarehouses,
+      );
+      if (activeWarehouses.length !== requiredWarehouses.length)
+        fail(409, "El almacén seleccionado está inactivo");
       const amount = toMilli(input.quantity);
       validatePrecision(amount, rows[0].quantity_precision);
       if (input.kind === "TRANSFER") {
@@ -600,14 +660,14 @@ export function createApp() {
   app.get("/api/v1/sales", operator, async (_q, r) =>
     r.json(
       await database().query(
-        "SELECT id,customer_name,phone,email,notes,status,total_cents,payment_cents,currency,expires_at,created_at FROM sales_orders ORDER BY id DESC LIMIT 200",
+        "SELECT id,customer_name,phone,email,notes,status,total_cents,payment_cents,currency,expires_at,created_at,JSON_UNQUOTE(JSON_EXTRACT(settings_snapshot,'$.salePrefix')) AS sale_prefix FROM sales_orders ORDER BY id DESC LIMIT 200",
       ),
     ),
   );
   app.get("/api/v1/sales/:id", operator, async (q, r) => {
     const orderId = id(q.params.id);
     const rows = await database().query(
-      "SELECT id,customer_name,phone,email,notes,status,total_cents,payment_cents,currency,expires_at,created_at FROM sales_orders WHERE id=?",
+      "SELECT id,customer_name,phone,email,notes,status,total_cents,payment_cents,currency,expires_at,created_at,JSON_UNQUOTE(JSON_EXTRACT(settings_snapshot,'$.salePrefix')) AS sale_prefix FROM sales_orders WHERE id=?",
       [orderId],
     );
     if (!rows.length) fail(404, "Pedido no encontrado");
@@ -735,7 +795,7 @@ export function createApp() {
   app.get("/api/v1/services", async (_q, r) =>
     r.json(
       await database().query(
-        "SELECT s.id,s.status,s.created_at,c.name AS customer,v.plate,JSON_UNQUOTE(JSON_EXTRACT(s.snapshot,'$.kind')) AS kind FROM service_records s JOIN customers c ON c.id=s.customer_id JOIN vehicles v ON v.id=s.vehicle_id ORDER BY s.id DESC LIMIT 200",
+        "SELECT s.id,s.status,s.created_at,c.name AS customer,v.plate,JSON_UNQUOTE(JSON_EXTRACT(s.snapshot,'$.kind')) AS kind,JSON_UNQUOTE(JSON_EXTRACT(s.workshop_snapshot,'$.orderPrefix')) AS order_prefix FROM service_records s JOIN customers c ON c.id=s.customer_id JOIN vehicles v ON v.id=s.vehicle_id ORDER BY s.id DESC LIMIT 200",
       ),
     ),
   );
