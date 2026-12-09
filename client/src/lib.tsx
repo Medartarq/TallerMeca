@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { defaultSettings, type Settings } from "@taller/shared";
+import { defaultSettings, fromMilli, type Settings } from "@taller/shared";
 export type Product = {
   id: number;
   sku: string;
@@ -25,6 +25,20 @@ export type Product = {
   availableMilli: number;
 };
 export type CartItem = { product: Product; quantity: string };
+const MAX_QUANTITY_MILLI = 999_999_999_999;
+/** Convierte una cantidad de texto a milésimas enteras, o null si no es válida. */
+export function quantityMilli(value: string): number | null {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const milli = Math.round(amount * 1000);
+  return Number.isSafeInteger(milli) && milli > 0 && milli <= MAX_QUANTITY_MILLI
+    ? milli
+    : null;
+}
+export function normalizeQuantity(value: string): string | null {
+  const milli = quantityMilli(value);
+  return milli === null ? null : fromMilli(milli);
+}
 export type User = {
   id: number;
   name: string;
@@ -117,6 +131,7 @@ export function Provider({ children }: { children: ReactNode }) {
   const [path, setPath] = useState(location.pathname),
     [settings, setSettings] = useState<Settings>(defaultSettings),
     [siteError, setSiteError] = useState(""),
+    [settingsReady, setSettingsReady] = useState(false),
     [user, setUser] = useState<User | null>(null);
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -128,9 +143,11 @@ export function Provider({ children }: { children: ReactNode }) {
                 x &&
                 typeof x.quantity === "string" &&
                 x.product &&
-                Number.isSafeInteger(x.product.id),
+                Number.isSafeInteger(x.product.id) &&
+                quantityMilli(x.quantity) !== null,
             )
             .slice(0, 50)
+            .map((x) => ({ ...x, quantity: normalizeQuantity(x.quantity)! }))
         : [];
     } catch {
       return [];
@@ -153,6 +170,25 @@ export function Provider({ children }: { children: ReactNode }) {
       .catch(() => {});
   }, []);
   useEffect(() => {
+    let alive = true;
+    if (!user) {
+      setSettingsReady(true);
+      return;
+    }
+    setSettingsReady(false);
+    api<Settings>("/staff/settings")
+      .then((s) => {
+        if (alive) setSettings(s);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setSettingsReady(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [user?.id]);
+  useEffect(() => {
     document.documentElement.style.setProperty(
       "--brand",
       settings.primaryColor,
@@ -170,18 +206,18 @@ export function Provider({ children }: { children: ReactNode }) {
     window.scrollTo(0, 0);
   };
   function add(product: Product, quantity = "1") {
+    const amount = quantityMilli(quantity);
+    if (amount === null) return;
     setCart((old) => {
-      const found = old.find((x) => x.product.id === product.id);
-      return found
-        ? old.map((x) =>
-            x.product.id === product.id
-              ? {
-                  product,
-                  quantity: String(Number(x.quantity) + Number(quantity)),
-                }
-              : x,
-          )
-        : [...old, { product, quantity }];
+      const index = old.findIndex((x) => x.product.id === product.id);
+      if (index === -1)
+        return [...old, { product, quantity: fromMilli(amount) }];
+      const current = quantityMilli(old[index].quantity) ?? 0;
+      const total = current + amount;
+      if (total > MAX_QUANTITY_MILLI) return old;
+      return old.map((x, i) =>
+        i === index ? { product, quantity: fromMilli(total) } : x,
+      );
     });
   }
   return (
@@ -194,6 +230,7 @@ export function Provider({ children }: { children: ReactNode }) {
         siteError,
         user,
         setUser,
+        settingsReady,
         cart,
         setCart,
         add,
@@ -212,6 +249,7 @@ export const useApp = () =>
     siteError: string;
     user: User | null;
     setUser: (u: User | null) => void;
+    settingsReady: boolean;
     cart: CartItem[];
     setCart: React.Dispatch<React.SetStateAction<CartItem[]>>;
     add: (p: Product, q?: string) => void;

@@ -137,13 +137,11 @@ export function LandingHome() {
         <Plus size={16} />
         <button
           onClick={() =>
-            document
-              .getElementById("nuestro-enfoque")
-              ?.scrollIntoView({
-                behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-                  ? "instant"
-                  : "smooth",
-              })
+            document.getElementById("nuestro-enfoque")?.scrollIntoView({
+              behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+                ? "instant"
+                : "smooth",
+            })
           }
         >
           CONOCE LO QUE NOS MUEVE <ArrowDown size={13} />

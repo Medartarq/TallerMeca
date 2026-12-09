@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { z, ZodError } from "zod";
 import {
   settingsSchema,
+  settingsUpdateSchema,
   defaultSettings,
   productSchema,
   checkoutSchema,
@@ -70,6 +71,20 @@ function productDto(p: any) {
     availableMilli: Number(p.available_milli || 0),
   };
 }
+const publicSettings = (s: any) => ({
+  name: s.name,
+  legalName: s.legalName,
+  address: s.address,
+  phone: s.phone,
+  email: s.email,
+  headline: s.headline,
+  introduction: s.introduction,
+  about: s.about,
+  hours: s.hours,
+  logoUrl: s.logoUrl,
+  primaryColor: s.primaryColor,
+  currency: s.currency,
+});
 const keySchema = z
   .string()
   .min(16)
@@ -80,7 +95,7 @@ const uuidKey = (req: express.Request) =>
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", 1);
+  app.set("trust proxy", config.trustProxy);
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -113,9 +128,14 @@ export function createApp() {
     }
     next();
   });
-  app.get("/api/v1/health", (_q, r) =>
-    r.json({ status: "ok", service: "gestion-taller" }),
-  );
+  app.get("/api/v1/health", async (_q, r) => {
+    try {
+      await database().query("SELECT 1");
+      r.json({ status: "ok", service: "gestion-taller" });
+    } catch {
+      r.status(503).json({ status: "error", service: "gestion-taller" });
+    }
+  });
   app.get("/api/v1/media/:id", async (q, r) => {
     const file = await readAttachment(id(q.params.id), true);
     r.setHeader("Content-Type", file.mime);
@@ -210,7 +230,9 @@ export function createApp() {
     r.status(204).end();
   });
   app.get("/api/v1/auth/me", requireUser, (q, r) => r.json(q.user));
-  app.get("/api/v1/public/site", async (_q, r) => r.json(await settings()));
+  app.get("/api/v1/public/site", async (_q, r) =>
+    r.json(publicSettings(await settings())),
+  );
   app.get("/api/v1/public/products", async (q, r) => {
     const search = text(100).parse(q.query.search || "");
     const category = text(80).parse(q.query.category || "");
@@ -361,27 +383,32 @@ export function createApp() {
   app.use("/api/v1", requireUser);
   app.use("/api/v1", operations);
   app.use("/api/v1", purchasing);
-  app.get("/api/v1/dashboard", async (_q, r) => {
+  app.get("/api/v1/dashboard", async (q, r) => {
     const c = database();
-    const [products, sales, services] = await Promise.all([
-      c.query("SELECT COUNT(*) AS total FROM products"),
-      c.query(
-        "SELECT COUNT(*) AS total,COALESCE(SUM(total_cents),0) AS amount FROM sales_orders WHERE status NOT IN ('CANCELLED','EXPIRED')",
-      ),
-      c.query(
-        "SELECT COUNT(*) AS total FROM service_records WHERE status NOT IN ('DELIVERED','CANCELLED')",
-      ),
-    ]);
-    r.json({
+    const products = await c.query("SELECT COUNT(*) AS total FROM products");
+    const services = await c.query(
+      "SELECT COUNT(*) AS total FROM service_records WHERE status NOT IN ('DELIVERED','CANCELLED')",
+    );
+    const result: any = {
       products: products[0].total,
-      orders: sales[0].total,
-      amount: Number(sales[0].amount),
       services: services[0].total,
-    });
+    };
+    if (q.user!.role !== "TECHNICIAN") {
+      const sales = await c.query(
+        "SELECT COUNT(*) AS total,COALESCE(SUM(total_cents),0) AS amount FROM sales_orders WHERE status NOT IN ('CANCELLED','EXPIRED')",
+      );
+      result.orders = sales[0].total;
+      result.amount = Number(sales[0].amount);
+    }
+    r.json(result);
+  });
+  app.get("/api/v1/staff/settings", async (_q, r) => {
+    const { taxId: _taxId, ...rest } = await settings();
+    r.json(rest);
   });
   app.get("/api/v1/settings", admin, async (_q, r) => r.json(await settings()));
   app.put("/api/v1/settings", admin, async (q, r) => {
-    const input = settingsSchema.parse(q.body);
+    const input = settingsUpdateSchema.parse(q.body);
     await transaction(async (c) => {
       const old = await settings(c);
       if (old.currency !== input.currency) {

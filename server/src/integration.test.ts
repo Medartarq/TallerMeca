@@ -543,6 +543,29 @@ test(
         const cert = (await request("/services/" + serviceId + "/certificates"))
           .data[0];
         assert.equal(cert.snapshot.workshop.name, "Mi taller");
+        assert.equal(
+          (
+            await request(
+              "/settings",
+              {
+                ...settings,
+                inventoryItems: ["Elemento", "elemento"],
+              },
+              { method: "PUT" },
+            )
+          ).status,
+          400,
+        );
+        assert.equal(
+          (
+            await request(
+              "/settings",
+              { ...settings, inventoryItems: ["Elemento", ""] },
+              { method: "PUT" },
+            )
+          ).status,
+          400,
+        );
       },
     );
     await t.test(
@@ -565,11 +588,28 @@ test(
           password: "Synthetic-Password-2026",
         });
         cookie = login.cookie!.split(";")[0];
+        const publicSite = await request("/public/site", undefined, {
+          guest: true,
+        });
+        assert.equal(publicSite.status, 200);
+        assert.equal(publicSite.data.taxId, undefined);
+        assert.equal(publicSite.data.inventoryItems, undefined);
+        const staffSettings = await request("/staff/settings");
+        assert.equal(staffSettings.status, 200);
+        assert.ok(Array.isArray(staffSettings.data.inventoryItems));
+        assert.equal(staffSettings.data.taxId, undefined);
+        const technicianDashboard = await request("/dashboard");
+        assert.equal(technicianDashboard.status, 200);
+        assert.equal(technicianDashboard.data.amount, undefined);
+        assert.equal(technicianDashboard.data.orders, undefined);
         assert.equal((await request("/settings")).status, 403);
         assert.equal((await request("/products", product)).status, 403);
         assert.equal((await request("/sales")).status, 403);
         assert.equal((await request("/services")).status, 200);
         cookie = adminCookie;
+        const adminDashboard = await request("/dashboard");
+        assert.equal(adminDashboard.status, 200);
+        assert.equal(typeof adminDashboard.data.amount, "number");
       },
     );
     await t.test(

@@ -19,6 +19,7 @@
     "db:local": "node scripts/local-db.mjs",
     "maintenance": "node server/dist/maintenance.js",
     "format": "prettier --write client/src server/src shared/src",
+    "format:check": "prettier --check client/src server/src shared/src",
     "test": "npm run build -w @taller/shared && npm run test -w @taller/server"
   },
   "devDependencies": {

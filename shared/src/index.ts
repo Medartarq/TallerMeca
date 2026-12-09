@@ -87,6 +87,12 @@ export const settingsSchema = z.object({
   deliveryText: text(3000),
   orderPrefix: text(12).regex(/^[A-Z0-9-]+$/),
 });
+export const settingsUpdateSchema = settingsSchema.refine(
+  (v) =>
+    new Set(v.inventoryItems.map((x) => x.toLowerCase())).size ===
+    v.inventoryItems.length,
+  { message: "No repetir elementos del inventario", path: ["inventoryItems"] },
+);
 export const defaultSettings = settingsSchema.parse({
   name: "Mi taller",
   legalName: "",

@@ -10,18 +10,19 @@ Aplicar `npm run migrate:deploy` como paso explícito del despliegue **después 
 
 ## Variables
 
-| Variable | Valor / criterio |
-| --- | --- |
-| NODE_ENV | production |
-| PORT | El asignado por el hosting; no fijar uno incompatible con el proceso administrado. |
-| APP_ORIGIN | Origen HTTPS exacto del sitio, sin rutas. Se valida en mutaciones. |
-| DB_HOST / DB_PORT | Datos de la base de la instalación. Para una base interna, usar lo indicado en hPanel. |
-| DB_NAME / DB_USER / DB_PASSWORD | Base y usuario propios, sin credenciales del desarrollo local. |
-| DB_CONNECTION_LIMIT | Pool acorde al plan, inicialmente 5. |
-| SESSION_COOKIE_NAME | Nombre único por instalación. Cookies HttpOnly, SameSite=Lax y Secure en producción. |
-| RESERVATION_HOURS | Duración de reserva de pedidos sin pago y materiales de taller, 1 a 720 horas. |
-| BOOTSTRAP_TOKEN | Token aleatorio temporal de al menos 32 caracteres para crear el primer administrador. Retirar después. |
-| UPLOAD_DIR | Ruta absoluta privada y persistente fuera del directorio reemplazado al desplegar. |
+| Variable                        | Valor / criterio                                                                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| NODE_ENV                        | production                                                                                                                          |
+| PORT                            | El asignado por el hosting; no fijar uno incompatible con el proceso administrado.                                                  |
+| APP_ORIGIN                      | Origen HTTPS exacto del sitio, sin rutas. Se valida en mutaciones.                                                                  |
+| DB_HOST / DB_PORT               | Datos de la base de la instalación. Para una base interna, usar lo indicado en hPanel.                                              |
+| DB_NAME / DB_USER / DB_PASSWORD | Base y usuario propios, sin credenciales del desarrollo local.                                                                      |
+| DB_CONNECTION_LIMIT             | Pool acorde al plan, inicialmente 5.                                                                                                |
+| SESSION_COOKIE_NAME             | Nombre único por instalación. Cookies HttpOnly, SameSite=Lax y Secure en producción.                                                |
+| TRUST_PROXY                     | Número de proxies de confianza delante de Node (por defecto 1). Usar 0 o false si la aplicación recibe las conexiones directamente. |
+| RESERVATION_HOURS               | Duración de reserva de pedidos sin pago y materiales de taller, 1 a 720 horas.                                                      |
+| BOOTSTRAP_TOKEN                 | Token aleatorio temporal de al menos 32 caracteres para crear el primer administrador. Retirar después.                             |
+| UPLOAD_DIR                      | Ruta absoluta privada y persistente fuera del directorio reemplazado al desplegar.                                                  |
 
 No usar `.env` local en el paquete distribuido. No exponer contraseñas, tokens o rutas internas como variables VITE_*. Un prefijo de dominio o instalar la SPA bajo subcarpeta requiere adaptar rutas; esta versión se instala en la raíz de su dominio/subdominio.
 

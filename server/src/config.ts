@@ -25,4 +25,11 @@ export const config = {
     .min(1)
     .max(720)
     .parse(process.env.RESERVATION_HOURS || 24),
+  trustProxy: (() => {
+    const raw = (process.env.TRUST_PROXY ?? "1").trim().toLowerCase();
+    if (["", "0", "false", "off"].includes(raw)) return false;
+    if (raw === "true") return true;
+    if (/^\d+$/.test(raw)) return Number(raw);
+    return raw;
+  })(),
 };

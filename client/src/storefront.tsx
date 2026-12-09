@@ -28,6 +28,7 @@ import {
   Field,
   Loading,
   money,
+  quantityMilli,
   type Product,
 } from "./lib";
 function Brand() {
@@ -219,15 +220,20 @@ function Catalog() {
   const [search, setSearch] = useState(
       () => new URLSearchParams(location.search).get("search") || "",
     ),
+    [debouncedSearch, setDebouncedSearch] = useState(search),
     [category, setCategory] = useState(""),
     [page, setPage] = useState(1);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
   const { data, error, loading } = useData<{
     items: Product[];
     total: number;
     categories: string[];
   }>(
     "/public/products?search=" +
-      encodeURIComponent(search) +
+      encodeURIComponent(debouncedSearch) +
       "&category=" +
       encodeURIComponent(category) +
       "&page=" +
@@ -304,6 +310,7 @@ function ProductPage({ slug }: { slug: string }) {
   const { settings, add } = useApp();
   const [q, setQ] = useState("1"),
     [added, setAdded] = useState(false);
+  const wantedMilli = quantityMilli(q);
   if (loading) return <Loading />;
   if (!p) return <Alert message={error} />;
   return (
@@ -345,8 +352,8 @@ function ProductPage({ slug }: { slug: string }) {
             className="btn primary"
             disabled={
               p.availableMilli <= 0 ||
-              Number(q) <= 0 ||
-              Number(q) * 1000 > p.availableMilli
+              wantedMilli === null ||
+              wantedMilli > p.availableMilli
             }
             onClick={() => {
               add(p, q);

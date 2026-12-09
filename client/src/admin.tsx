@@ -173,7 +173,7 @@ const nav = [
   ["account", "Mi cuenta", Users],
 ] as const;
 export function Admin() {
-  const { user, path, navigate, settings, setUser } = useApp();
+  const { user, path, navigate, settings, setUser, settingsReady } = useApp();
   const [checking, setChecking] = useState(true),
     [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
@@ -183,7 +183,7 @@ export function Admin() {
       .catch(() => navigate("/acceso"))
       .finally(() => setChecking(false));
   }, []);
-  if (checking || !user) return <Loading />;
+  if (checking || !user || !settingsReady) return <Loading />;
   const page = path.replace(/^\/app\/?/, "").split("/")[0];
   const items = nav.filter(
     ([key]) =>
@@ -326,6 +326,20 @@ function Dashboard() {
   const { user, settings } = useApp();
   const { data, error, loading } = useData<any>("/dashboard");
   const { data: services } = useData<any[]>("/services");
+  const canSeeSales = user!.role !== "TECHNICIAN";
+  const metrics: [string, any, any][] = [
+    ["Servicios abiertos", data?.services, ClipboardList],
+    ["Productos en catálogo", data?.products, Package],
+  ];
+  if (canSeeSales)
+    metrics.push(
+      ["Pedidos activos / entregados", data?.orders, ShoppingBag],
+      [
+        "Importe de pedidos",
+        data ? money(data.amount, settings.currency) : "—",
+        ArrowUpRight,
+      ],
+    );
   return (
     <>
       <Heading
@@ -343,16 +357,7 @@ function Dashboard() {
       </Heading>
       <Alert message={error} />
       <div className="metrics">
-        {[
-          ["Servicios abiertos", data?.services, ClipboardList],
-          ["Productos en catálogo", data?.products, Package],
-          ["Pedidos activos / entregados", data?.orders, ShoppingBag],
-          [
-            "Importe de pedidos",
-            data ? money(data.amount, settings.currency) : "—",
-            ArrowUpRight,
-          ],
-        ].map(([title, value, Icon]: any) => (
+        {metrics.map(([title, value, Icon]) => (
           <article className="metric" key={title}>
             <span>
               {title}
@@ -918,18 +923,46 @@ function SettingsPage() {
   const { setSettings } = useApp();
   const { data, error } = useData<SiteSettings>("/settings");
   const [form, setForm] = useState<any>(null),
+    [inventoryText, setInventoryText] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (data) setForm(data);
+    if (data) {
+      setForm(data);
+      setInventoryText((data.inventoryItems || inventoryDefaults).join("\n"));
+    }
   }, [data]);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const inventoryItems = inventoryText
+      .split(/\r?\n/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (!inventoryItems.length) {
+      setMessage("El inventario debe tener al menos un elemento.");
+      return;
+    }
+    if (inventoryItems.length > 60) {
+      setMessage("El inventario admite hasta 60 elementos.");
+      return;
+    }
+    const seen = new Set<string>();
+    const duplicated = inventoryItems.find((x) => {
+      const key = x.toLowerCase();
+      if (seen.has(key)) return true;
+      seen.add(key);
+      return false;
+    });
+    if (duplicated) {
+      setMessage(`El elemento "${duplicated}" está repetido en el inventario.`);
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
-      const s = await send("/settings", form, "PUT");
+      const s = await send("/settings", { ...form, inventoryItems }, "PUT");
       setSettings(s);
+      setInventoryText(s.inventoryItems.join("\n"));
       setMessage(
         "Configuración actualizada. El sitio y el panel usan la misma identidad.",
       );
@@ -998,10 +1031,8 @@ function SettingsPage() {
           />
           <Field label="Inventario de recepción (un elemento por línea)">
             <textarea
-              value={(form.inventoryItems || inventoryDefaults).join("\n")}
-              onChange={(e) =>
-                setForm({ ...form, inventoryItems: e.target.value.split("\n") })
-              }
+              value={inventoryText}
+              onChange={(e) => setInventoryText(e.target.value)}
             />
           </Field>
           <div className="form-end">
