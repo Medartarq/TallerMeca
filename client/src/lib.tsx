@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { defaultSettings, fromMilli, type Settings } from "@taller/shared";
-export type Product = {
+export type Producto = {
   id: number;
   sku: string;
   slug: string;
@@ -24,67 +24,70 @@ export type Product = {
   active: boolean;
   availableMilli: number;
 };
-export type CartItem = { product: Product; quantity: string };
-const MAX_QUANTITY_MILLI = 999_999_999_999;
+export type ArticuloCarrito = { product: Producto; quantity: string };
+const MAXIMO_MILESIMAS = 999_999_999_999;
 /** Convierte una cantidad de texto a milésimas enteras, o null si no es válida. */
-export function quantityMilli(value: string): number | null {
-  const amount = Number(value);
-  if (!Number.isFinite(amount) || amount <= 0) return null;
-  const milli = Math.round(amount * 1000);
-  return Number.isSafeInteger(milli) && milli > 0 && milli <= MAX_QUANTITY_MILLI
-    ? milli
+export function milesimasDeCantidad(valor: string): number | null {
+  const cantidad = Number(valor);
+  if (!Number.isFinite(cantidad) || cantidad <= 0) return null;
+  const milesimas = Math.round(cantidad * 1000);
+  return Number.isSafeInteger(milesimas) &&
+    milesimas > 0 &&
+    milesimas <= MAXIMO_MILESIMAS
+    ? milesimas
     : null;
 }
-export function normalizeQuantity(value: string): string | null {
-  const milli = quantityMilli(value);
-  return milli === null ? null : fromMilli(milli);
+export function normalizarCantidad(valor: string): string | null {
+  const milesimas = milesimasDeCantidad(valor);
+  return milesimas === null ? null : fromMilli(milesimas);
 }
-export type User = {
+export type Usuario = {
   id: number;
   name: string;
   email: string;
   role: "ADMIN" | "ADVISOR" | "TECHNICIAN";
 };
 export async function api<T = any>(
-  path: string,
-  options: RequestInit = {},
+  ruta: string,
+  opciones: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch("/api/v1" + path, {
-    ...options,
+  const respuesta = await fetch("/api/v1" + ruta, {
+    ...opciones,
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers: { "Content-Type": "application/json", ...opciones.headers },
   });
-  const body = await response.text();
-  let data;
+  const cuerpo = await respuesta.text();
+  let datos;
   try {
-    data = body ? JSON.parse(body) : null;
+    datos = cuerpo ? JSON.parse(cuerpo) : null;
   } catch {
     throw new Error("El servidor devolvió una respuesta inesperada");
   }
-  if (!response.ok)
+  if (!respuesta.ok)
     throw Object.assign(
-      new Error(data?.error || "No se pudo completar la operación"),
-      { status: response.status, code: data?.code },
+      new Error(datos?.error || "No se pudo completar la operación"),
+      { status: respuesta.status, code: datos?.code },
     );
-  return data as T;
+  return datos as T;
 }
-export const send = (
-  path: string,
-  body: unknown,
+export const enviar = (
+  ruta: string,
+  cuerpo: unknown,
   method = "POST",
-  key?: string,
+  clave?: string,
 ) =>
-  api(path, {
+  api(ruta, {
     method,
-    body: JSON.stringify(body),
-    headers: key ? { "Idempotency-Key": key } : {},
+    body: JSON.stringify(cuerpo),
+    headers: clave ? { "Idempotency-Key": clave } : {},
   });
-export const money = (cents: number, currency = "PEN") =>
-  new Intl.NumberFormat("es-PE", { style: "currency", currency }).format(
-    cents / 100,
-  );
-export const date = (s: string) => new Date(s).toLocaleString("es-PE");
-export const labels: Record<string, string> = {
+export const dinero = (cents: number, moneda = "PEN") =>
+  new Intl.NumberFormat("es-PE", {
+    style: "currency",
+    currency: moneda,
+  }).format(cents / 100);
+export const fecha = (s: string) => new Date(s).toLocaleString("es-PE");
+export const etiquetas: Record<string, string> = {
   ADMIN: "Administrador",
   ADVISOR: "Asesor",
   TECHNICIAN: "Técnico",
@@ -102,38 +105,41 @@ export const labels: Record<string, string> = {
   CONSUMED: "Consumido",
   RELEASED: "Liberado",
 };
-export function useData<T>(path: string, revision = 0) {
-  const [data, setData] = useState<T | null>(null),
+export function useDatos<T>(
+  ruta: string,
+  revision = 0,
+): { datos: T | null; error: string; cargando: boolean } {
+  const [datos, setDatos] = useState<T | null>(null),
     [error, setError] = useState(""),
-    [loading, setLoading] = useState(true);
+    [cargando, setCargando] = useState(true);
   useEffect(() => {
-    let alive = true;
-    setLoading(true);
+    let activo = true;
+    setCargando(true);
     setError("");
-    api<T>(path)
+    api<T>(ruta)
       .then((v) => {
-        if (alive) setData(v);
+        if (activo) setDatos(v);
       })
       .catch((e) => {
-        if (alive) setError(e.message);
+        if (activo) setError(e.message);
       })
       .finally(() => {
-        if (alive) setLoading(false);
+        if (activo) setCargando(false);
       });
     return () => {
-      alive = false;
+      activo = false;
     };
-  }, [path, revision]);
-  return { data, error, loading };
+  }, [ruta, revision]);
+  return { datos, error, cargando };
 }
-const Context = createContext<any>(null);
-export function Provider({ children }: { children: ReactNode }) {
-  const [path, setPath] = useState(location.pathname),
-    [settings, setSettings] = useState<Settings>(defaultSettings),
-    [siteError, setSiteError] = useState(""),
-    [settingsReady, setSettingsReady] = useState(false),
-    [user, setUser] = useState<User | null>(null);
-  const [cart, setCart] = useState<CartItem[]>(() => {
+const Contexto = createContext<any>(null);
+export function Proveedor({ children }: { children: ReactNode }) {
+  const [ruta, setRuta] = useState(location.pathname),
+    [configuracion, setConfiguracion] = useState<Settings>(defaultSettings),
+    [errorSitio, setErrorSitio] = useState(""),
+    [configuracionLista, setConfiguracionLista] = useState(false),
+    [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [carrito, setCarrito] = useState<ArticuloCarrito[]>(() => {
     try {
       const v = JSON.parse(localStorage.getItem("taller-cart-v1") || "[]");
       return Array.isArray(v)
@@ -144,137 +150,136 @@ export function Provider({ children }: { children: ReactNode }) {
                 typeof x.quantity === "string" &&
                 x.product &&
                 Number.isSafeInteger(x.product.id) &&
-                quantityMilli(x.quantity) !== null,
+                milesimasDeCantidad(x.quantity) !== null,
             )
             .slice(0, 50)
-            .map((x) => ({ ...x, quantity: normalizeQuantity(x.quantity)! }))
+            .map((x) => ({ ...x, quantity: normalizarCantidad(x.quantity)! }))
         : [];
     } catch {
       return [];
     }
   });
   useEffect(() => {
-    const listener = () => setPath(location.pathname);
-    window.addEventListener("popstate", listener);
-    return () => window.removeEventListener("popstate", listener);
+    const escucha = () => setRuta(location.pathname);
+    window.addEventListener("popstate", escucha);
+    return () => window.removeEventListener("popstate", escucha);
   }, []);
   useEffect(() => {
-    localStorage.setItem("taller-cart-v1", JSON.stringify(cart));
-  }, [cart]);
+    localStorage.setItem("taller-cart-v1", JSON.stringify(carrito));
+  }, [carrito]);
   useEffect(() => {
     api<Settings>("/public/site")
-      .then(setSettings)
-      .catch((e) => setSiteError(e.message));
-    api<User>("/auth/me")
-      .then(setUser)
+      .then(setConfiguracion)
+      .catch((e) => setErrorSitio(e.message));
+    api<Usuario>("/auth/me")
+      .then(setUsuario)
       .catch(() => {});
   }, []);
   useEffect(() => {
-    let alive = true;
-    if (!user) {
-      setSettingsReady(true);
+    let activo = true;
+    if (!usuario) {
+      setConfiguracionLista(true);
       return;
     }
-    setSettingsReady(false);
+    setConfiguracionLista(false);
     api<Settings>("/staff/settings")
       .then((s) => {
-        if (alive) setSettings(s);
+        if (activo) setConfiguracion(s);
       })
       .catch(() => {})
       .finally(() => {
-        if (alive) setSettingsReady(true);
+        if (activo) setConfiguracionLista(true);
       });
     return () => {
-      alive = false;
+      activo = false;
     };
-  }, [user?.id]);
+  }, [usuario?.id]);
   useEffect(() => {
     document.documentElement.style.setProperty(
       "--brand",
-      settings.primaryColor,
+      configuracion.primaryColor,
     );
-    document.title = settings.name + " · Taller y repuestos";
-  }, [settings]);
-  const navigate = (to: string) => {
-    const destination = new URL(to, location.origin);
-    history.pushState(
-      {},
-      "",
-      destination.pathname + destination.search + destination.hash,
-    );
-    setPath(destination.pathname);
+    document.title = configuracion.name + " · Taller y repuestos";
+  }, [configuracion]);
+  const navegar = (hacia: string) => {
+    const destino = new URL(hacia, location.origin);
+    history.pushState({}, "", destino.pathname + destino.search + destino.hash);
+    setRuta(destino.pathname);
     window.scrollTo(0, 0);
   };
-  function add(product: Product, quantity = "1") {
-    const amount = quantityMilli(quantity);
-    if (amount === null) return;
-    setCart((old) => {
-      const index = old.findIndex((x) => x.product.id === product.id);
-      if (index === -1)
-        return [...old, { product, quantity: fromMilli(amount) }];
-      const current = quantityMilli(old[index].quantity) ?? 0;
-      const total = current + amount;
-      if (total > MAX_QUANTITY_MILLI) return old;
-      return old.map((x, i) =>
-        i === index ? { product, quantity: fromMilli(total) } : x,
+  function agregar(producto: Producto, cantidadTexto = "1") {
+    const milesimas = milesimasDeCantidad(cantidadTexto);
+    if (milesimas === null) return;
+    setCarrito((anteriores) => {
+      const indice = anteriores.findIndex((x) => x.product.id === producto.id);
+      if (indice === -1)
+        return [
+          ...anteriores,
+          { product: producto, quantity: fromMilli(milesimas) },
+        ];
+      const actual = milesimasDeCantidad(anteriores[indice].quantity) ?? 0;
+      const total = actual + milesimas;
+      if (total > MAXIMO_MILESIMAS) return anteriores;
+      return anteriores.map((x, i) =>
+        i === indice ? { product: producto, quantity: fromMilli(total) } : x,
       );
     });
   }
   return (
-    <Context.Provider
+    <Contexto.Provider
       value={{
-        path,
-        navigate,
-        settings,
-        setSettings,
-        siteError,
-        user,
-        setUser,
-        settingsReady,
-        cart,
-        setCart,
-        add,
+        ruta,
+        navegar,
+        configuracion,
+        setConfiguracion,
+        errorSitio,
+        usuario,
+        setUsuario,
+        configuracionLista,
+        carrito,
+        setCarrito,
+        agregar,
       }}
     >
       {children}
-    </Context.Provider>
+    </Contexto.Provider>
   );
 }
-export const useApp = () =>
-  useContext(Context) as {
-    path: string;
-    navigate: (s: string) => void;
-    settings: Settings;
-    setSettings: (s: Settings) => void;
-    siteError: string;
-    user: User | null;
-    setUser: (u: User | null) => void;
-    settingsReady: boolean;
-    cart: CartItem[];
-    setCart: React.Dispatch<React.SetStateAction<CartItem[]>>;
-    add: (p: Product, q?: string) => void;
+export const useAplicacion = () =>
+  useContext(Contexto) as {
+    ruta: string;
+    navegar: (s: string) => void;
+    configuracion: Settings;
+    setConfiguracion: (s: Settings) => void;
+    errorSitio: string;
+    usuario: Usuario | null;
+    setUsuario: (u: Usuario | null) => void;
+    configuracionLista: boolean;
+    carrito: ArticuloCarrito[];
+    setCarrito: React.Dispatch<React.SetStateAction<ArticuloCarrito[]>>;
+    agregar: (p: Producto, cantidadTexto?: string) => void;
   };
-export function Link({
-  to,
+export function Enlace({
+  destino,
   children,
   className = "",
   "aria-label": ariaLabel,
 }: {
-  to: string;
+  destino: string;
   children: ReactNode;
   className?: string;
   "aria-label"?: string;
 }) {
-  const { navigate } = useApp();
+  const { navegar } = useAplicacion();
   return (
     <a
-      href={to}
+      href={destino}
       className={className}
       aria-label={ariaLabel}
       onClick={(e) => {
         if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
           e.preventDefault();
-          navigate(to);
+          navegar(destino);
         }
       }}
     >
@@ -282,62 +287,62 @@ export function Link({
     </a>
   );
 }
-export function Alert({ message }: { message: string }) {
-  return message ? (
+export function Aviso({ mensaje }: { mensaje: string }) {
+  return mensaje ? (
     <div className="alert" role="alert">
-      {message}
+      {mensaje}
     </div>
   ) : null;
 }
-export function Empty({
-  title,
-  description,
+export function Vacio({
+  titulo,
+  descripcion,
 }: {
-  title: string;
-  description: string;
+  titulo: string;
+  descripcion: string;
 }) {
   return (
     <div className="empty">
       <span className="eyebrow">SIN REGISTROS</span>
-      <h3>{title}</h3>
-      <p>{description}</p>
+      <h3>{titulo}</h3>
+      <p>{descripcion}</p>
     </div>
   );
 }
-export function Loading() {
+export function Cargando() {
   return (
     <div className="empty" role="status">
       Cargando información…
     </div>
   );
 }
-export function Field({
-  label,
+export function Campo({
+  etiqueta,
   children,
 }: {
-  label: string;
+  etiqueta: string;
   children: ReactNode;
 }) {
   return (
     <label className="field">
-      <span>{label}</span>
+      <span>{etiqueta}</span>
       {children}
     </label>
   );
 }
-export function Badge({ value }: { value: string }) {
+export function Insignia({ valor }: { valor: string }) {
   return (
     <span
       className={
         "badge " +
-        (value === "DELIVERED" || value === "CONSUMED"
+        (valor === "DELIVERED" || valor === "CONSUMED"
           ? "green"
-          : value === "CANCELLED" || value === "EXPIRED"
+          : valor === "CANCELLED" || valor === "EXPIRED"
             ? "red"
             : "")
       }
     >
-      {labels[value] || value}
+      {etiquetas[valor] || valor}
     </span>
   );
 }

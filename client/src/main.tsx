@@ -1,26 +1,26 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { Provider, useApp } from "./lib";
-import { Storefront } from "./storefront";
-import { Admin, Access } from "./admin";
+import { Proveedor, useAplicacion } from "./lib";
+import { Escaparate } from "./storefront";
+import { Panel, Acceso } from "./admin";
 import { ErrorBoundary } from "./error-boundary";
 import "./styles.css";
-function App() {
-  const { path } = useApp();
-  return path === "/acceso" ? (
-    <Access />
-  ) : path === "/app" || path.startsWith("/app/") ? (
-    <Admin />
+function Aplicacion() {
+  const { ruta } = useAplicacion();
+  return ruta === "/acceso" ? (
+    <Acceso />
+  ) : ruta === "/app" || ruta.startsWith("/app/") ? (
+    <Panel />
   ) : (
-    <Storefront />
+    <Escaparate />
   );
 }
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
-      <Provider>
-        <App />
-      </Provider>
+      <Proveedor>
+        <Aplicacion />
+      </Proveedor>
     </ErrorBoundary>
   </StrictMode>,
 );

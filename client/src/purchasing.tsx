@@ -1,36 +1,36 @@
 import { useState } from "react";
 import {
-  useData,
-  useApp,
-  send,
-  Field,
-  Alert,
-  Empty,
-  money,
-  date,
-  type Product,
+  useDatos,
+  useAplicacion,
+  enviar,
+  Campo,
+  Aviso,
+  Vacio,
+  dinero,
+  fecha,
+  type Producto,
 } from "./lib";
-const blank = { name: "", taxId: "", phone: "", email: "", active: true };
-export function Suppliers() {
-  const { user } = useApp();
-  const [rev, setRev] = useState(0),
-    [edit, setEdit] = useState<any>(null),
+const vacio = { name: "", taxId: "", phone: "", email: "", active: true };
+export function Proveedores() {
+  const { usuario } = useAplicacion();
+  const [revision, setRevision] = useState(0),
+    [edicion, setEdicion] = useState<any>(null),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const { data, error: loadError } = useData<any[]>("/suppliers", rev);
-  async function save(e: React.FormEvent) {
+    [ocupado, setOcupado] = useState(false);
+  const { datos, error: errorCarga } = useDatos<any[]>("/suppliers", revision);
+  async function guardar(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
+    setOcupado(true);
     setError("");
     try {
-      const { id, ...v } = edit;
-      await send("/suppliers" + (id ? "/" + id : ""), v, id ? "PUT" : "POST");
-      setRev(rev + 1);
-      setEdit(null);
+      const { id, ...v } = edicion;
+      await enviar("/suppliers" + (id ? "/" + id : ""), v, id ? "PUT" : "POST");
+      setRevision(revision + 1);
+      setEdicion(null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
@@ -41,15 +41,18 @@ export function Suppliers() {
           <h1>Proveedores de confianza.</h1>
           <p>Datos y referencias para los ingresos de repuestos.</p>
         </div>
-        {user?.role === "ADMIN" && (
-          <button className="btn primary" onClick={() => setEdit({ ...blank })}>
+        {usuario?.role === "ADMIN" && (
+          <button
+            className="btn primary"
+            onClick={() => setEdicion({ ...vacio })}
+          >
             Nuevo proveedor
           </button>
         )}
       </div>
-      <Alert message={error || loadError} />
+      <Aviso mensaje={error || errorCarga} />
       <section className="panel">
-        {data?.length ? (
+        {datos?.length ? (
           <div className="table-scroll">
             <table>
               <thead>
@@ -62,7 +65,7 @@ export function Suppliers() {
                 </tr>
               </thead>
               <tbody>
-                {data.map((s) => (
+                {datos.map((s) => (
                   <tr key={s.id}>
                     <td>{s.name}</td>
                     <td>{s.taxId}</td>
@@ -72,11 +75,11 @@ export function Suppliers() {
                     </td>
                     <td>{s.active ? "Activo" : "Inactivo"}</td>
                     <td>
-                      {user?.role === "ADMIN" && (
+                      {usuario?.role === "ADMIN" && (
                         <button
                           className="text-link"
                           onClick={() =>
-                            setEdit({ ...s, active: Boolean(s.active) })
+                            setEdicion({ ...s, active: Boolean(s.active) })
                           }
                         >
                           Editar
@@ -89,45 +92,49 @@ export function Suppliers() {
             </table>
           </div>
         ) : (
-          <Empty
-            title="Agrega tus proveedores"
-            description="Los ingresos con documento vinculan proveedor, productos y almacén."
+          <Vacio
+            titulo="Agrega tus proveedores"
+            descripcion="Los ingresos con documento vinculan proveedor, productos y almacén."
           />
         )}
       </section>
-      {edit && (
-        <form className="panel form-grid" onSubmit={save}>
+      {edicion && (
+        <form className="panel form-grid" onSubmit={guardar}>
           <h2 className="wide">Datos del proveedor</h2>
           {[
             ["name", "Nombre / razón social"],
             ["taxId", "Identificación fiscal"],
             ["phone", "Teléfono"],
             ["email", "Correo"],
-          ].map(([key, label]) => (
-            <Field key={key} label={label}>
+          ].map(([clave, etiqueta]) => (
+            <Campo key={clave} etiqueta={etiqueta}>
               <input
-                required={key === "name"}
-                value={edit[key]}
-                onChange={(e) => setEdit({ ...edit, [key]: e.target.value })}
+                required={clave === "name"}
+                value={edicion[clave]}
+                onChange={(e) =>
+                  setEdicion({ ...edicion, [clave]: e.target.value })
+                }
               />
-            </Field>
+            </Campo>
           ))}
           <label className="text-link">
             <input
               type="checkbox"
-              checked={edit.active}
-              onChange={(e) => setEdit({ ...edit, active: e.target.checked })}
+              checked={edicion.active}
+              onChange={(e) =>
+                setEdicion({ ...edicion, active: e.target.checked })
+              }
             />{" "}
             Activo
           </label>
           <div className="action-row">
-            <button className="btn primary" disabled={busy}>
+            <button className="btn primary" disabled={ocupado}>
               Guardar proveedor
             </button>
             <button
               className="btn secondary"
               type="button"
-              onClick={() => setEdit(null)}
+              onClick={() => setEdicion(null)}
             >
               Cancelar
             </button>
@@ -137,43 +144,46 @@ export function Suppliers() {
     </>
   );
 }
-export function ReceiptForm({ refresh }: { refresh: () => void }) {
-  const { settings } = useApp();
-  const [rev, setRev] = useState(0),
+export function FormularioIngreso({ recargar }: { recargar: () => void }) {
+  const { configuracion } = useAplicacion();
+  const [revision, setRevision] = useState(0),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    [items, setItems] = useState([
+    [ocupado, setOcupado] = useState(false),
+    [elementos, setElementos] = useState([
       { productId: 0, quantity: "1", unitCost: "0.00" },
     ]);
-  const { data: suppliers } = useData<any[]>("/suppliers");
-  const { data: products } = useData<Product[]>("/products");
-  const { data: warehouses } = useData<any[]>("/warehouses", rev);
-  const { data: receipts } = useData<any[]>("/inventory/receipts", rev);
-  async function save(e: React.FormEvent<HTMLFormElement>) {
+  const { datos: proveedores } = useDatos<any[]>("/suppliers");
+  const { datos: productos } = useDatos<Producto[]>("/products");
+  const { datos: almacenes } = useDatos<any[]>("/warehouses", revision);
+  const { datos: recepciones } = useDatos<any[]>(
+    "/inventory/receipts",
+    revision,
+  );
+  async function guardar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setBusy(true);
+    setOcupado(true);
     setError("");
     const f = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      await send(
+      await enviar(
         "/inventory/receipts",
         {
           supplierId: Number(f.supplierId),
           warehouseId: Number(f.warehouseId),
           documentReference: f.documentReference,
-          items,
+          items: elementos,
         },
         "POST",
         crypto.randomUUID(),
       );
-      setRev(rev + 1);
-      refresh();
-      setItems([{ productId: 0, quantity: "1", unitCost: "0.00" }]);
+      setRevision(revision + 1);
+      recargar();
+      setElementos([{ productId: 0, quantity: "1", unitCost: "0.00" }]);
       setError("Ingreso registrado.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
@@ -182,12 +192,12 @@ export function ReceiptForm({ refresh }: { refresh: () => void }) {
         <h2>Ingreso con proveedor y documento</h2>
         <span>Costos internos · Solo administración</span>
       </div>
-      <Alert message={error} />
-      <form className="form-grid" onSubmit={save}>
-        <Field label="Proveedor">
+      <Aviso mensaje={error} />
+      <form className="form-grid" onSubmit={guardar}>
+        <Campo etiqueta="Proveedor">
           <select name="supplierId" required>
             <option value="">Selecciona proveedor</option>
-            {suppliers
+            {proveedores
               ?.filter((s) => s.active)
               .map((s) => (
                 <option key={s.id} value={s.id}>
@@ -195,41 +205,41 @@ export function ReceiptForm({ refresh }: { refresh: () => void }) {
                 </option>
               ))}
           </select>
-        </Field>
-        <Field label="Almacén de recepción">
+        </Campo>
+        <Campo etiqueta="Almacén de recepción">
           <select name="warehouseId" required>
-            {warehouses?.map((w) => (
+            {almacenes?.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name}
               </option>
             ))}
           </select>
-        </Field>
-        <Field label="Documento / referencia">
+        </Campo>
+        <Campo etiqueta="Documento / referencia">
           <input name="documentReference" required minLength={2} />
-        </Field>
+        </Campo>
         <div className="wide table-scroll">
           <table>
             <thead>
               <tr>
                 <th>Producto</th>
                 <th>Cantidad</th>
-                <th>Costo unitario ({settings.currency})</th>
+                <th>Costo unitario ({configuracion.currency})</th>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {items.map((item, index) => (
-                <tr key={index}>
+              {elementos.map((elemento, indice) => (
+                <tr key={indice}>
                   <td>
                     <select
                       required
-                      aria-label={"Producto de ingreso " + (index + 1)}
-                      value={item.productId || ""}
+                      aria-label={"Producto de ingreso " + (indice + 1)}
+                      value={elemento.productId || ""}
                       onChange={(e) =>
-                        setItems((old) =>
-                          old.map((x, i) =>
-                            i === index
+                        setElementos((anteriores) =>
+                          anteriores.map((x, i) =>
+                            i === indice
                               ? { ...x, productId: Number(e.target.value) }
                               : x,
                           ),
@@ -237,7 +247,7 @@ export function ReceiptForm({ refresh }: { refresh: () => void }) {
                       }
                     >
                       <option value="">Selecciona SKU</option>
-                      {products
+                      {productos
                         ?.filter((p) => p.active)
                         .map((p) => (
                           <option key={p.id} value={p.id}>
@@ -248,16 +258,16 @@ export function ReceiptForm({ refresh }: { refresh: () => void }) {
                   </td>
                   <td>
                     <input
-                      aria-label={"Cantidad de ingreso " + (index + 1)}
+                      aria-label={"Cantidad de ingreso " + (indice + 1)}
                       type="number"
                       min="0.001"
                       step="0.001"
                       required
-                      value={item.quantity}
+                      value={elemento.quantity}
                       onChange={(e) =>
-                        setItems((old) =>
-                          old.map((x, i) =>
-                            i === index
+                        setElementos((anteriores) =>
+                          anteriores.map((x, i) =>
+                            i === indice
                               ? { ...x, quantity: e.target.value }
                               : x,
                           ),
@@ -267,16 +277,16 @@ export function ReceiptForm({ refresh }: { refresh: () => void }) {
                   </td>
                   <td>
                     <input
-                      aria-label={"Costo de ingreso " + (index + 1)}
+                      aria-label={"Costo de ingreso " + (indice + 1)}
                       type="number"
                       min="0"
                       step="0.01"
                       required
-                      value={item.unitCost}
+                      value={elemento.unitCost}
                       onChange={(e) =>
-                        setItems((old) =>
-                          old.map((x, i) =>
-                            i === index
+                        setElementos((anteriores) =>
+                          anteriores.map((x, i) =>
+                            i === indice
                               ? { ...x, unitCost: e.target.value }
                               : x,
                           ),
@@ -288,9 +298,11 @@ export function ReceiptForm({ refresh }: { refresh: () => void }) {
                     <button
                       type="button"
                       className="text-link"
-                      disabled={items.length === 1}
+                      disabled={elementos.length === 1}
                       onClick={() =>
-                        setItems((old) => old.filter((_, i) => i !== index))
+                        setElementos((anteriores) =>
+                          anteriores.filter((_, i) => i !== indice),
+                        )
                       }
                     >
                       Quitar
@@ -306,20 +318,20 @@ export function ReceiptForm({ refresh }: { refresh: () => void }) {
             className="btn secondary"
             type="button"
             onClick={() =>
-              setItems([
-                ...items,
+              setElementos([
+                ...elementos,
                 { productId: 0, quantity: "1", unitCost: "0.00" },
               ])
             }
           >
             Agregar línea
           </button>
-          <button className="btn primary" disabled={busy}>
+          <button className="btn primary" disabled={ocupado}>
             Registrar ingreso
           </button>
         </div>
       </form>
-      {!!receipts?.length && (
+      {!!recepciones?.length && (
         <div className="table-scroll">
           <table>
             <thead>
@@ -331,15 +343,15 @@ export function ReceiptForm({ refresh }: { refresh: () => void }) {
               </tr>
             </thead>
             <tbody>
-              {receipts.map((r) => (
+              {recepciones.map((r) => (
                 <tr key={r.id}>
                   <td>
-                    {date(r.created_at)}
+                    {fecha(r.created_at)}
                     <small>{r.document_reference}</small>
                   </td>
                   <td>{r.supplier}</td>
                   <td>{r.warehouse}</td>
-                  <td>{money(r.total_cost_cents, settings.currency)}</td>
+                  <td>{dinero(r.total_cost_cents, configuracion.currency)}</td>
                 </tr>
               ))}
             </tbody>

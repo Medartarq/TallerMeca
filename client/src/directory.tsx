@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { useData, send, Field, Alert, Empty } from "./lib";
-export function Directory({ kind }: { kind: "customers" | "vehicles" }) {
-  const [rev, setRev] = useState(0),
-    [edit, setEdit] = useState<any>(null),
+import { useDatos, enviar, Campo, Aviso, Vacio } from "./lib";
+export function Directorio({ kind: tipo }: { kind: "customers" | "vehicles" }) {
+  const [revision, setRevision] = useState(0),
+    [edicion, setEdicion] = useState<any>(null),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    [search, setSearch] = useState("");
-  const { data, error: loadError } = useData<any[]>("/" + kind, rev);
-  const fields =
-    kind === "customers"
+    [ocupado, setOcupado] = useState(false),
+    [busqueda, setBusqueda] = useState("");
+  const { datos, error: errorCarga } = useDatos<any[]>("/" + tipo, revision);
+  const campos =
+    tipo === "customers"
       ? [
           ["name", "Nombre"],
           ["document", "Documento"],
@@ -24,19 +24,19 @@ export function Directory({ kind }: { kind: "customers" | "vehicles" }) {
           ["engine", "Motor"],
           ["vin", "VIN / chasis"],
         ];
-  async function save(e: React.FormEvent) {
+  async function guardar(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
+    setOcupado(true);
     setError("");
     try {
-      const { id, ...v } = edit;
-      await send("/" + kind + "/" + id, v, "PUT");
-      setRev(rev + 1);
-      setEdit(null);
+      const { id, ...v } = edicion;
+      await enviar("/" + tipo + "/" + id, v, "PUT");
+      setRevision(revision + 1);
+      setEdicion(null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
@@ -45,7 +45,7 @@ export function Directory({ kind }: { kind: "customers" | "vehicles" }) {
         <div>
           <span className="eyebrow">DATOS MAESTROS</span>
           <h1>
-            {kind === "customers"
+            {tipo === "customers"
               ? "Clientes del taller."
               : "Vehículos e historial."}
           </h1>
@@ -55,46 +55,46 @@ export function Directory({ kind }: { kind: "customers" | "vehicles" }) {
           </p>
         </div>
       </div>
-      <Alert message={loadError || error} />
+      <Aviso mensaje={errorCarga || error} />
       <section className="panel">
         <div className="panel-head">
-          <h2>{kind === "customers" ? "Clientes" : "Vehículos"}</h2>
+          <h2>{tipo === "customers" ? "Clientes" : "Vehículos"}</h2>
           <input
             aria-label="Buscar registros"
             placeholder="Buscar…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
           />
         </div>
-        {data?.length ? (
+        {datos?.length ? (
           <div className="table-scroll">
             <table>
               <thead>
                 <tr>
-                  {fields.slice(0, 4).map(([key, label]) => (
-                    <th key={key}>{label}</th>
+                  {campos.slice(0, 4).map(([clave, etiqueta]) => (
+                    <th key={clave}>{etiqueta}</th>
                   ))}
                   <th />
                 </tr>
               </thead>
               <tbody>
-                {data
+                {datos
                   .filter((x) =>
                     JSON.stringify(x)
                       .toLowerCase()
-                      .includes(search.toLowerCase()),
+                      .includes(busqueda.toLowerCase()),
                   )
                   .map((x) => (
                     <tr key={x.id}>
-                      {fields.slice(0, 4).map(([key]) => (
-                        <td key={key}>{x[key] ?? x.document_number}</td>
+                      {campos.slice(0, 4).map(([clave]) => (
+                        <td key={clave}>{x[clave] ?? x.document_number}</td>
                       ))}
                       <td>
                         <button
                           className="text-link"
                           onClick={() =>
-                            setEdit(
-                              kind === "customers"
+                            setEdicion(
+                              tipo === "customers"
                                 ? {
                                     id: x.id,
                                     name: x.name,
@@ -115,32 +115,34 @@ export function Directory({ kind }: { kind: "customers" | "vehicles" }) {
             </table>
           </div>
         ) : (
-          <Empty
-            title="Sin registros todavía"
-            description="Los datos aparecerán al crear un checklist del taller."
+          <Vacio
+            titulo="Sin registros todavía"
+            descripcion="Los datos aparecerán al crear un checklist del taller."
           />
         )}
       </section>
-      {edit && (
-        <form className="panel form-grid" onSubmit={save}>
+      {edicion && (
+        <form className="panel form-grid" onSubmit={guardar}>
           <h2 className="wide">Corregir dato maestro</h2>
-          {fields.map(([key, label]) => (
-            <Field key={key} label={label}>
+          {campos.map(([clave, etiqueta]) => (
+            <Campo key={clave} etiqueta={etiqueta}>
               <input
-                required={["name", "plate"].includes(key)}
-                value={edit[key]}
-                onChange={(e) => setEdit({ ...edit, [key]: e.target.value })}
+                required={["name", "plate"].includes(clave)}
+                value={edicion[clave]}
+                onChange={(e) =>
+                  setEdicion({ ...edicion, [clave]: e.target.value })
+                }
               />
-            </Field>
+            </Campo>
           ))}
           <div className="action-row">
-            <button disabled={busy} className="btn primary">
+            <button disabled={ocupado} className="btn primary">
               Guardar corrección
             </button>
             <button
               className="btn secondary"
               type="button"
-              onClick={() => setEdit(null)}
+              onClick={() => setEdicion(null)}
             >
               Cancelar
             </button>

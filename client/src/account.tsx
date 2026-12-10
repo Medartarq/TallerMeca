@@ -1,30 +1,30 @@
 import { useState } from "react";
-import { send, useApp, Field, Alert } from "./lib";
-export function Account() {
-  const { user, setUser, navigate } = useApp();
-  const [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
+import { enviar, useAplicacion, Campo, Aviso } from "./lib";
+export function Cuenta() {
+  const { usuario, setUsuario, navegar } = useAplicacion();
+  const [mensaje, setMensaje] = useState(""),
+    [ocupado, setOcupado] = useState(false);
+  async function enviarFormulario(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setBusy(true);
-    setMessage("");
+    setOcupado(true);
+    setMensaje("");
     const f = Object.fromEntries(new FormData(e.currentTarget));
     if (f.newPassword !== f.confirmPassword) {
-      setMessage("Las contraseñas nuevas no coinciden");
-      setBusy(false);
+      setMensaje("Las contraseñas nuevas no coinciden");
+      setOcupado(false);
       return;
     }
     try {
-      await send("/auth/password", {
+      await enviar("/auth/password", {
         currentPassword: f.currentPassword,
         newPassword: f.newPassword,
       });
-      setUser(null);
-      navigate("/acceso");
+      setUsuario(null);
+      navegar("/acceso");
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
@@ -32,25 +32,25 @@ export function Account() {
       <div className="page-heading">
         <div>
           <span className="eyebrow">MI CUENTA</span>
-          <h1>{user?.name}</h1>
-          <p>{user?.email}</p>
+          <h1>{usuario?.name}</h1>
+          <p>{usuario?.email}</p>
         </div>
       </div>
-      <Alert message={message} />
-      <form className="panel form-grid" onSubmit={submit}>
+      <Aviso mensaje={mensaje} />
+      <form className="panel form-grid" onSubmit={enviarFormulario}>
         <h2 className="wide">Cambiar contraseña</h2>
         <p className="wide">
           Se cerrarán todas tus sesiones después del cambio.
         </p>
-        <Field label="Contraseña actual">
+        <Campo etiqueta="Contraseña actual">
           <input
             name="currentPassword"
             type="password"
             autoComplete="current-password"
             required
           />
-        </Field>
-        <Field label="Nueva contraseña">
+        </Campo>
+        <Campo etiqueta="Nueva contraseña">
           <input
             name="newPassword"
             type="password"
@@ -58,8 +58,8 @@ export function Account() {
             required
             minLength={12}
           />
-        </Field>
-        <Field label="Confirmar nueva contraseña">
+        </Campo>
+        <Campo etiqueta="Confirmar nueva contraseña">
           <input
             name="confirmPassword"
             type="password"
@@ -67,8 +67,8 @@ export function Account() {
             required
             minLength={12}
           />
-        </Field>
-        <button className="btn primary" disabled={busy}>
+        </Campo>
+        <button className="btn primary" disabled={ocupado}>
           Cambiar contraseña
         </button>
       </form>

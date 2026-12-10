@@ -9,12 +9,12 @@ import {
   Check,
   MoveUpRight,
 } from "lucide-react";
-import { Link, useApp, useData, Alert, type Product } from "./lib";
-import { MechanicalScene } from "./mechanical-scene";
-import { ProductCard } from "./product-card";
+import { Enlace, useAplicacion, useDatos, Aviso, type Producto } from "./lib";
+import { EscenaMecanica } from "./mechanical-scene";
+import { TarjetaProducto } from "./product-card";
 import "./home.css";
 
-const categories = [
+const categorias = [
   {
     number: "01",
     name: "Motor y filtración",
@@ -37,7 +37,7 @@ const categories = [
     label: "Explorar repuestos eléctricos",
   },
 ];
-const steps = [
+const pasos = [
   {
     number: "01",
     name: "Te escuchamos.",
@@ -55,42 +55,43 @@ const steps = [
   },
 ];
 
-export function LandingHome() {
-  const { settings, navigate } = useApp();
-  const { data, error, loading } = useData<{ items: Product[]; total: number }>(
-    "/public/products",
-  );
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<number | null>(0);
-  const root = useRef<HTMLDivElement>(null);
+export function InicioPublico() {
+  const { configuracion, navegar } = useAplicacion();
+  const { datos, error, cargando } = useDatos<{
+    items: Producto[];
+    total: number;
+  }>("/public/products");
+  const [consulta, setConsulta] = useState("");
+  const [abierto, setAbierto] = useState<number | null>(0);
+  const raiz = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const element = root.current;
+    const elemento = raiz.current;
     if (
-      !element ||
+      !elemento ||
       matchMedia("(prefers-reduced-motion: reduce)").matches ||
       !("IntersectionObserver" in window)
     )
       return;
-    const observer = new IntersectionObserver(
+    const observador = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
             entry.target.classList.add("is-revealed");
-            observer.unobserve(entry.target);
+            observador.unobserve(entry.target);
           }
         });
       },
       { threshold: 0.08 },
     );
-    element.querySelectorAll("[data-reveal]").forEach((item) => {
-      item.classList.add("reveal-ready");
-      observer.observe(item);
+    elemento.querySelectorAll("[data-reveal]").forEach((elemento) => {
+      elemento.classList.add("reveal-ready");
+      observador.observe(elemento);
     });
-    return () => observer.disconnect();
+    return () => observador.disconnect();
   }, []);
-  const phone = settings.phone.replace(/[^\d+]/g, "");
+  const telefono = configuracion.phone.replace(/[^\d+]/g, "");
   return (
-    <div className="landing" ref={root}>
+    <div className="landing" ref={raiz}>
       <section className="landing-opening" aria-labelledby="landing-title">
         <div className="opening-meta">
           <span>
@@ -99,18 +100,18 @@ export function LandingHome() {
           <span>PRECISIÓN. CONFIANZA. MOVIMIENTO.</span>
         </div>
         <div className="opening-headline">
-          <h1 id="landing-title">{settings.headline}</h1>
-          <Link
-            to="/catalogo"
+          <h1 id="landing-title">{configuracion.headline}</h1>
+          <Enlace
+            destino="/catalogo"
             className="opening-circle"
             aria-label="Explorar el catálogo de repuestos"
           >
             <ArrowUpRight strokeWidth={1} size={48} />
-          </Link>
+          </Enlace>
         </div>
       </section>
       <section className="landing-stage" aria-label="Presentación del negocio">
-        <MechanicalScene accent={settings.primaryColor} />
+        <EscenaMecanica colorAcento={configuracion.primaryColor} />
         <div className="stage-copy">
           <span className="landing-label">INGENIERÍA QUE CONECTA</span>
           <h2>
@@ -123,9 +124,9 @@ export function LandingHome() {
             <br />
             en los pequeños detalles.
           </p>
-          <Link to="/catalogo" className="stage-cta">
+          <Enlace destino="/catalogo" className="stage-cta">
             Encuentra tu repuesto <ArrowUpRight size={17} />
-          </Link>
+          </Enlace>
         </div>
         <span className="stage-index">01 — EN CONSTANTE MOVIMIENTO</span>
         <div className="stage-coordinate">
@@ -162,14 +163,14 @@ export function LandingHome() {
             <em>En cada kilómetro.</em>
           </h2>
           <div>
-            <p>{settings.introduction}</p>
+            <p>{configuracion.introduction}</p>
             <p>
               Conectamos atención, trabajo y repuestos para acompañarte desde la
               primera consulta hasta la entrega.
             </p>
-            <Link to="/nosotros" className="landing-pill dark">
+            <Enlace destino="/nosotros" className="landing-pill dark">
               Conoce nuestro taller <ArrowUpRight size={16} />
-            </Link>
+            </Enlace>
           </div>
         </div>
       </section>
@@ -185,14 +186,14 @@ export function LandingHome() {
               con la pieza indicada.
             </h2>
           </div>
-          <Link to="/catalogo" className="landing-pill outline">
+          <Enlace destino="/catalogo" className="landing-pill outline">
             Ver catálogo <ArrowUpRight size={15} />
-          </Link>
+          </Enlace>
         </div>
         <div className="category-scenes">
-          {categories.map((c) => (
-            <Link
-              to={
+          {categorias.map((c) => (
+            <Enlace
+              destino={
                 "/catalogo?search=" +
                 encodeURIComponent(
                   c.className === "filter"
@@ -237,7 +238,7 @@ export function LandingHome() {
                 <p>{c.description}</p>
                 <span className="sr-only">{c.label}</span>
               </div>
-            </Link>
+            </Enlace>
           ))}
         </div>
       </section>
@@ -252,7 +253,7 @@ export function LandingHome() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            navigate("/catalogo?search=" + encodeURIComponent(query.trim()));
+            navegar("/catalogo?search=" + encodeURIComponent(consulta.trim()));
           }}
         >
           <label htmlFor="home-product-search">
@@ -262,8 +263,8 @@ export function LandingHome() {
             <Search size={21} />
             <input
               id="home-product-search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              value={consulta}
+              onChange={(e) => setConsulta(e.target.value)}
               placeholder="Ej. filtro de aceite"
               maxLength={100}
             />
@@ -284,23 +285,23 @@ export function LandingHome() {
               seguir avanzando.
             </h2>
           </div>
-          <Link to="/catalogo" className="landing-pill outline">
+          <Enlace destino="/catalogo" className="landing-pill outline">
             Explorar repuestos <ArrowUpRight size={16} />
-          </Link>
+          </Enlace>
         </div>
-        <Alert message={error} />
-        {loading ? (
+        <Aviso mensaje={error} />
+        {cargando ? (
           <div className="landing-product-placeholder" role="status">
             Consultando el catálogo…
           </div>
-        ) : data?.items?.length ? (
+        ) : datos?.items?.length ? (
           <div className="product-grid">
-            {data.items.slice(0, 4).map((p) => (
-              <ProductCard p={p} key={p.id} />
+            {datos.items.slice(0, 4).map((p) => (
+              <TarjetaProducto producto={p} key={p.id} />
             ))}
           </div>
         ) : (
-          <Link to="/catalogo" className="catalog-invitation">
+          <Enlace destino="/catalogo" className="catalog-invitation">
             <div>
               <span className="landing-label">UN CATÁLOGO EN MOVIMIENTO</span>
               <h3>
@@ -315,7 +316,7 @@ export function LandingHome() {
               </p>
             </div>
             <ArrowUpRight size={66} strokeWidth={0.8} />
-          </Link>
+          </Enlace>
         )}
       </section>
       <section className="landing-approach" data-reveal>
@@ -330,24 +331,27 @@ export function LandingHome() {
             Atención cercana, decisiones claras y cuidado en cada etapa del
             servicio.
           </p>
-          <Link to="/nosotros" className="landing-pill outline">
+          <Enlace destino="/nosotros" className="landing-pill outline">
             Así trabajamos <ArrowUpRight size={16} />
-          </Link>
+          </Enlace>
         </div>
         <div className="approach-steps">
-          {steps.map((step, index) => (
-            <article className={open === index ? "open" : ""} key={step.number}>
+          {pasos.map((paso, indice) => (
+            <article
+              className={abierto === indice ? "open" : ""}
+              key={paso.number}
+            >
               <button
-                onClick={() => setOpen(open === index ? null : index)}
-                aria-expanded={open === index}
-                aria-controls={"approach-step-" + index}
+                onClick={() => setAbierto(abierto === indice ? null : indice)}
+                aria-expanded={abierto === indice}
+                aria-controls={"approach-step-" + indice}
               >
-                <span>{step.number}</span>
-                <h3>{step.name}</h3>
-                {open === index ? <Minus size={18} /> : <Plus size={18} />}
+                <span>{paso.number}</span>
+                <h3>{paso.name}</h3>
+                {abierto === indice ? <Minus size={18} /> : <Plus size={18} />}
               </button>
-              <div id={"approach-step-" + index} hidden={open !== index}>
-                <p>{step.text}</p>
+              <div id={"approach-step-" + indice} hidden={abierto !== indice}>
+                <p>{paso.text}</p>
               </div>
             </article>
           ))}
@@ -371,18 +375,18 @@ export function LandingHome() {
             Un mismo lugar para encontrar soluciones.
           </p>
           <div>
-            {phone ? (
-              <a href={"tel:" + phone} className="landing-pill dark">
+            {telefono ? (
+              <a href={"tel:" + telefono} className="landing-pill dark">
                 Hablemos de tu vehículo <ArrowUpRight size={17} />
               </a>
             ) : (
-              <Link to="/nosotros" className="landing-pill dark">
+              <Enlace destino="/nosotros" className="landing-pill dark">
                 Conoce cómo encontrarnos <ArrowUpRight size={17} />
-              </Link>
+              </Enlace>
             )}
-            <Link to="/catalogo" className="contact-catalog">
+            <Enlace destino="/catalogo" className="contact-catalog">
               O encuentra tu repuesto <ArrowRight size={15} />
-            </Link>
+            </Enlace>
           </div>
         </div>
       </section>

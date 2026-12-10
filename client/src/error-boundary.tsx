@@ -1,11 +1,11 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
-type State = { error: Error | null };
+type Estado = { error: Error | null };
 
 /** Evita que un fallo de renderizado deje la aplicación en blanco. */
-export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
-  state: State = { error: null };
-  static getDerivedStateFromError(error: Error): State {
+export class ErrorBoundary extends Component<{ children: ReactNode }, Estado> {
+  state: Estado = { error: null };
+  static getDerivedStateFromError(error: Error): Estado {
     return { error };
   }
   componentDidCatch(error: Error, info: ErrorInfo) {

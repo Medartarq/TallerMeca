@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { ImageUpload, SaleExtras, ServiceExtras } from "./extensions";
-import { Account } from "./account";
-import { Directory } from "./directory";
-import { Suppliers, ReceiptForm } from "./purchasing";
+import { SubirImagen, ExtrasVenta, ExtrasServicio } from "./extensions";
+import { Cuenta } from "./account";
+import { Directorio } from "./directory";
+import { Proveedores, FormularioIngreso } from "./purchasing";
 import {
   LayoutDashboard,
   Package,
@@ -32,59 +32,59 @@ import {
 } from "@taller/shared";
 import {
   api,
-  send,
-  useApp,
-  useData,
-  Link,
-  Field,
-  Alert,
-  Empty,
-  Loading,
-  Badge,
-  money,
-  date,
-  labels,
-  type Product,
-  type User,
+  enviar,
+  useAplicacion,
+  useDatos,
+  Enlace,
+  Campo,
+  Aviso,
+  Vacio,
+  Cargando,
+  Insignia,
+  dinero,
+  fecha,
+  etiquetas,
+  type Producto,
+  type Usuario,
 } from "./lib";
 
-export function Access() {
-  const { user, setUser, navigate, settings } = useApp();
-  const { data, error } = useData<{ initialized: boolean }>("/setup/status");
-  const [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
+export function Acceso() {
+  const { usuario, setUsuario, navegar, configuracion } = useAplicacion();
+  const { datos, error } = useDatos<{ initialized: boolean }>("/setup/status");
+  const [mensaje, setMensaje] = useState(""),
+    [ocupado, setOcupado] = useState(false);
   useEffect(() => {
-    if (user) navigate("/app");
-  }, [user]);
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    if (usuario) navegar("/app");
+  }, [usuario]);
+  async function enviarFormulario(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setBusy(true);
-    setMessage("");
-    const fields = Object.fromEntries(new FormData(e.currentTarget));
+    setOcupado(true);
+    setMensaje("");
+    const campos = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      if (data?.initialized) {
-        const u = await send("/auth/login", fields);
-        setUser(u);
-        navigate("/app");
+      if (datos?.initialized) {
+        const u = await enviar("/auth/login", campos);
+        setUsuario(u);
+        navegar("/app");
       } else {
-        await send("/setup", fields);
-        setMessage(
+        await enviar("/setup", campos);
+        setMensaje(
           "Administrador creado. Recarga para iniciar sesión. Retira BOOTSTRAP_TOKEN del entorno.",
         );
       }
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
     <div className="access">
       <div className="access-story">
-        <Link to="/" className="brand light-brand">
+        <Enlace destino="/" className="brand light-brand">
           <span className="brand-mark">T</span>
-          {settings.name}
-        </Link>
+          {configuracion.name}
+        </Enlace>
         <span className="eyebrow">EL NEGOCIO, CONECTADO.</span>
         <h1>
           Una sola visión.
@@ -95,58 +95,58 @@ export function Access() {
           Servicios, repuestos, almacenes y pedidos en un mismo espacio de
           trabajo.
         </p>
-        <Link to="/">
+        <Enlace destino="/">
           Volver al sitio <ArrowUpRight size={17} />
-        </Link>
+        </Enlace>
       </div>
       <div className="access-form">
         <span className="eyebrow">PANEL DE GESTIÓN</span>
         <h2>
-          {data?.initialized
+          {datos?.initialized
             ? "Bienvenido de nuevo."
             : "Configura tu instalación."}
         </h2>
         <p>
-          {data?.initialized
+          {datos?.initialized
             ? "Ingresa con tu cuenta del taller."
             : "Crea el primer administrador con el token configurado en el servidor."}
         </p>
-        <Alert message={error || message} />
-        {data && (
-          <form onSubmit={submit}>
-            {!data.initialized && (
+        <Aviso mensaje={error || mensaje} />
+        {datos && (
+          <form onSubmit={enviarFormulario}>
+            {!datos.initialized && (
               <>
-                <Field label="Token de inicialización">
+                <Campo etiqueta="Token de inicialización">
                   <input name="token" type="password" required minLength={32} />
-                </Field>
-                <Field label="Nombre">
+                </Campo>
+                <Campo etiqueta="Nombre">
                   <input name="name" required />
-                </Field>
+                </Campo>
               </>
             )}
-            <Field label="Correo electrónico">
+            <Campo etiqueta="Correo electrónico">
               <input
                 name="email"
                 type="email"
                 autoComplete="username"
                 required
               />
-            </Field>
-            <Field label="Contraseña">
+            </Campo>
+            <Campo etiqueta="Contraseña">
               <input
                 name="password"
                 type="password"
                 autoComplete={
-                  data.initialized ? "current-password" : "new-password"
+                  datos.initialized ? "current-password" : "new-password"
                 }
-                minLength={data.initialized ? 1 : 12}
+                minLength={datos.initialized ? 1 : 12}
                 required
               />
-            </Field>
-            <button className="btn primary" disabled={busy}>
-              {busy
+            </Campo>
+            <button className="btn primary" disabled={ocupado}>
+              {ocupado
                 ? "Procesando…"
-                : data.initialized
+                : datos.initialized
                   ? "Iniciar sesión"
                   : "Crear administrador"}{" "}
               <ArrowRight size={18} />
@@ -158,7 +158,7 @@ export function Access() {
     </div>
   );
 }
-const nav = [
+const navegacion = [
   ["", "Resumen", LayoutDashboard],
   ["services", "Taller", ClipboardList],
   ["customers", "Clientes", Users],
@@ -172,74 +172,81 @@ const nav = [
   ["audit", "Auditoría", ScrollText],
   ["account", "Mi cuenta", Users],
 ] as const;
-export function Admin() {
-  const { user, path, navigate, settings, setUser, settingsReady } = useApp();
-  const [checking, setChecking] = useState(true),
-    [menu, setMenu] = useState(false);
-  useEffect(() => setMenu(false), [path]);
+export function Panel() {
+  const {
+    usuario,
+    ruta,
+    navegar,
+    configuracion,
+    setUsuario,
+    configuracionLista,
+  } = useAplicacion();
+  const [verificando, setVerificando] = useState(true),
+    [menuAbierto, setMenuAbierto] = useState(false);
+  useEffect(() => setMenuAbierto(false), [ruta]);
   useEffect(() => {
-    api<User>("/auth/me")
-      .then(setUser)
-      .catch(() => navigate("/acceso"))
-      .finally(() => setChecking(false));
+    api<Usuario>("/auth/me")
+      .then(setUsuario)
+      .catch(() => navegar("/acceso"))
+      .finally(() => setVerificando(false));
   }, []);
-  if (checking || !user || !settingsReady) return <Loading />;
-  const page = path.replace(/^\/app\/?/, "").split("/")[0];
-  const items = nav.filter(
-    ([key]) =>
-      user.role === "ADMIN" ||
-      (!["settings", "users", "audit"].includes(key) &&
+  if (verificando || !usuario || !configuracionLista) return <Cargando />;
+  const pagina = ruta.replace(/^\/app\/?/, "").split("/")[0];
+  const elementos = navegacion.filter(
+    ([clave]) =>
+      usuario.role === "ADMIN" ||
+      (!["settings", "users", "audit"].includes(clave) &&
         !(
-          user.role === "TECHNICIAN" &&
+          usuario.role === "TECHNICIAN" &&
           ["inventory", "sales", "customers", "vehicles", "suppliers"].includes(
-            key,
+            clave,
           )
         )),
   );
   return (
     <div className="admin-shell">
-      <aside className={"sidebar " + (menu ? "expanded" : "")}>
-        <Link to="/app" className="brand">
-          {settings.logoUrl ? (
-            <img src={settings.logoUrl} alt={settings.name} />
+      <aside className={"sidebar " + (menuAbierto ? "expanded" : "")}>
+        <Enlace destino="/app" className="brand">
+          {configuracion.logoUrl ? (
+            <img src={configuracion.logoUrl} alt={configuracion.name} />
           ) : (
-            <span className="brand-mark">{settings.name.slice(0, 1)}</span>
+            <span className="brand-mark">{configuracion.name.slice(0, 1)}</span>
           )}
           <span>
-            {settings.name}
+            {configuracion.name}
             <small>ESPACIO DE TRABAJO</small>
           </span>
-        </Link>
+        </Enlace>
         <span className="nav-label">GESTIÓN DEL NEGOCIO</span>
         <nav>
-          {items.map(([key, title, Icon]) => (
-            <Link
-              key={key}
-              to={"/app" + (key ? "/" + key : "")}
-              className={page === key ? "active" : ""}
+          {elementos.map(([clave, titulo, Icon]) => (
+            <Enlace
+              key={clave}
+              destino={"/app" + (clave ? "/" + clave : "")}
+              className={pagina === clave ? "active" : ""}
             >
               <Icon size={18} />
-              {title}
-            </Link>
+              {titulo}
+            </Enlace>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <Link to="/">
+          <Enlace destino="/">
             Visitar sitio web <ArrowUpRight size={17} />
-          </Link>
+          </Enlace>
           <div className="user-block">
-            <span className="avatar">{user.name.slice(0, 1)}</span>
+            <span className="avatar">{usuario.name.slice(0, 1)}</span>
             <span>
-              <b>{user.name}</b>
-              <small>{labels[user.role]}</small>
+              <b>{usuario.name}</b>
+              <small>{etiquetas[usuario.role]}</small>
             </span>
             <button
               className="icon"
               aria-label="Cerrar sesión"
               onClick={async () => {
-                await send("/auth/logout", {});
-                setUser(null);
-                navigate("/acceso");
+                await enviar("/auth/logout", {});
+                setUsuario(null);
+                navegar("/acceso");
               }}
             >
               <LogOut size={17} />
@@ -252,100 +259,100 @@ export function Admin() {
           <button
             className="icon mobile"
             aria-label="Navegación"
-            onClick={() => setMenu(!menu)}
+            onClick={() => setMenuAbierto(!menuAbierto)}
           >
             <PanelLeft />
           </button>
           <span>
             Tu negocio /{" "}
-            <b>{nav.find((x) => x[0] === page)?.[1] || "Detalle"}</b>
+            <b>{navegacion.find((x) => x[0] === pagina)?.[1] || "Detalle"}</b>
           </span>
           <span className="connection-dot">Espacio privado</span>
         </header>
         <main className="admin-main">
-          {page === "" ? (
-            <Dashboard />
-          ) : page === "products" ? (
-            <Products />
-          ) : page === "inventory" ? (
-            <Inventory />
-          ) : page === "suppliers" ? (
-            <Suppliers />
-          ) : page === "services" ? (
-            <Services />
-          ) : page === "sales" ? (
-            <Sales />
-          ) : page === "settings" ? (
-            <SettingsPage />
-          ) : page === "users" ? (
-            <UsersPage />
-          ) : page === "audit" ? (
-            <Audit />
-          ) : page === "account" ? (
-            <Account />
-          ) : page === "customers" || page === "vehicles" ? (
-            <Directory key={page} kind={page} />
+          {pagina === "" ? (
+            <Resumen />
+          ) : pagina === "products" ? (
+            <Productos />
+          ) : pagina === "inventory" ? (
+            <Inventario />
+          ) : pagina === "suppliers" ? (
+            <Proveedores />
+          ) : pagina === "services" ? (
+            <Servicios />
+          ) : pagina === "sales" ? (
+            <Ventas />
+          ) : pagina === "settings" ? (
+            <Configuracion />
+          ) : pagina === "users" ? (
+            <Usuarios />
+          ) : pagina === "audit" ? (
+            <Auditoria />
+          ) : pagina === "account" ? (
+            <Cuenta />
+          ) : pagina === "customers" || pagina === "vehicles" ? (
+            <Directorio key={pagina} kind={pagina} />
           ) : (
-            <Empty
-              title="Página no encontrada"
-              description="Selecciona una opción del menú."
+            <Vacio
+              titulo="Página no encontrada"
+              descripcion="Selecciona una opción del menú."
             />
           )}
         </main>
         <footer className="admin-footer">
-          {settings.name}
+          {configuracion.name}
           <span>Taller · Repuestos · Comercio</span>
         </footer>
       </div>
     </div>
   );
 }
-function Heading({
-  eyebrow,
-  title,
-  description,
+function Encabezado({
+  sobretitulo: eyebrow,
+  titulo,
+  descripcion,
   children,
 }: {
-  eyebrow: string;
-  title: string;
-  description: string;
+  sobretitulo: string;
+  titulo: string;
+  descripcion: string;
   children?: React.ReactNode;
 }) {
   return (
     <div className="page-heading">
       <div>
         <span className="eyebrow">{eyebrow}</span>
-        <h1>{title}</h1>
-        <p>{description}</p>
+        <h1>{titulo}</h1>
+        <p>{descripcion}</p>
       </div>
       {children}
     </div>
   );
 }
-function Dashboard() {
-  const { user, settings } = useApp();
-  const { data, error, loading } = useData<any>("/dashboard");
-  const { data: services } = useData<any[]>("/services");
-  const canSeeSales = user!.role !== "TECHNICIAN";
-  const metrics: [string, any, any][] = [
-    ["Servicios abiertos", data?.services, ClipboardList],
-    ["Productos en catálogo", data?.products, Package],
+function Resumen() {
+  const { usuario, configuracion } = useAplicacion();
+  const { datos, error, cargando } = useDatos<any>("/dashboard");
+  const { datos: servicios } = useDatos<any[]>("/services");
+  const puedeVerVentas = usuario!.role !== "TECHNICIAN";
+  const indicadores: [string, any, any][] = [
+    ["Servicios abiertos", datos?.services, ClipboardList],
+    ["Productos en catálogo", datos?.products, Package],
   ];
-  if (canSeeSales)
-    metrics.push(
-      ["Pedidos activos / entregados", data?.orders, ShoppingBag],
+  if (puedeVerVentas)
+    indicadores.push(
+      ["Pedidos activos / entregados", datos?.orders, ShoppingBag],
       [
         "Importe de pedidos",
-        data ? money(data.amount, settings.currency) : "—",
+        datos ? dinero(datos.amount, configuracion.currency) : "—",
         ArrowUpRight,
       ],
     );
   return (
     <>
-      <Heading
-        eyebrow="VISTA GENERAL"
-        title={"Buen día, " + user!.name.split(" ")[0] + "."}
-        description="El pulso de tu taller, en un solo lugar."
+      <Encabezado
+        sobretitulo="VISTA GENERAL"
+        titulo={"Buen día, " + usuario!.name.split(" ")[0] + "."}
+        descripcion="El pulso de tu taller, en un solo lugar."
       >
         <span className="today">
           {new Date().toLocaleDateString("es-PE", {
@@ -354,16 +361,16 @@ function Dashboard() {
             year: "numeric",
           })}
         </span>
-      </Heading>
-      <Alert message={error} />
+      </Encabezado>
+      <Aviso mensaje={error} />
       <div className="metrics">
-        {metrics.map(([title, value, Icon]) => (
-          <article className="metric" key={title}>
+        {indicadores.map(([titulo, valor, Icon]) => (
+          <article className="metric" key={titulo}>
             <span>
-              {title}
+              {titulo}
               <Icon size={19} />
             </span>
-            <strong>{loading ? "—" : (value ?? "—")}</strong>
+            <strong>{cargando ? "—" : (valor ?? "—")}</strong>
             <small>Datos de esta instalación</small>
           </article>
         ))}
@@ -372,11 +379,11 @@ function Dashboard() {
         <section className="panel">
           <div className="panel-head">
             <h2>Actividad del taller</h2>
-            <Link to="/app/services">
+            <Enlace destino="/app/services">
               Ver expedientes <ArrowUpRight size={16} />
-            </Link>
+            </Enlace>
           </div>
-          {services?.length ? (
+          {servicios?.length ? (
             <table>
               <thead>
                 <tr>
@@ -386,29 +393,29 @@ function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {services.slice(0, 6).map((s) => (
+                {servicios.slice(0, 6).map((s) => (
                   <tr key={s.id}>
                     <td>
-                      <Link to={"/app/services/" + s.id}>
-                        {s.order_prefix || settings.orderPrefix}-
+                      <Enlace destino={"/app/services/" + s.id}>
+                        {s.order_prefix || configuracion.orderPrefix}-
                         {String(s.id).padStart(6, "0")}
-                      </Link>
+                      </Enlace>
                       <small>{s.customer}</small>
                     </td>
                     <td>
                       <span className="plate">{s.plate}</span>
                     </td>
                     <td>
-                      <Badge value={s.status} />
+                      <Insignia valor={s.status} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           ) : (
-            <Empty
-              title="El próximo servicio empieza aquí"
-              description="Crea un checklist para registrar la recepción de un vehículo."
+            <Vacio
+              titulo="El próximo servicio empieza aquí"
+              descripcion="Crea un checklist para registrar la recepción de un vehículo."
             />
           )}
         </section>
@@ -422,9 +429,9 @@ function Dashboard() {
             Un expediente mantiene juntos los datos del vehículo, el trabajo y
             los materiales.
           </p>
-          <Link to="/app/services" className="btn light">
+          <Enlace destino="/app/services" className="btn light">
             Abrir el taller <ArrowRight size={17} />
-          </Link>
+          </Enlace>
           <div>
             <span>01 Recepción</span>
             <span>02 Trabajo</span>
@@ -433,27 +440,27 @@ function Dashboard() {
         </section>
       </div>
       <section className="shortcuts">
-        <Link to="/app/products">
+        <Enlace destino="/app/products">
           <Package />
           <span>
             <b>Tu catálogo, en línea</b>
             <small>Configura y publica repuestos</small>
           </span>
           <ArrowUpRight />
-        </Link>
-        <Link to="/app/inventory">
+        </Enlace>
+        <Enlace destino="/app/inventory">
           <Warehouse />
           <span>
             <b>Cada pieza cuenta</b>
             <small>Revisa existencias y movimientos</small>
           </span>
           <ArrowUpRight />
-        </Link>
+        </Enlace>
       </section>
     </>
   );
 }
-const blankProduct = {
+const productoVacio = {
   sku: "",
   slug: "",
   name: "",
@@ -469,68 +476,71 @@ const blankProduct = {
   featured: false,
   active: true,
 };
-function Products() {
-  const { user, settings } = useApp();
-  const [rev, setRev] = useState(0),
-    [edit, setEdit] = useState<any>(null),
-    [message, setMessage] = useState(""),
-    [saving, setSaving] = useState(false),
-    [search, setSearch] = useState("");
-  const { data, error, loading } = useData<Product[]>("/products", rev);
-  async function save(e: React.FormEvent) {
+function Productos() {
+  const { usuario, configuracion } = useAplicacion();
+  const [revision, setRevision] = useState(0),
+    [edicion, setEdicion] = useState<any>(null),
+    [mensaje, setMensaje] = useState(""),
+    [guardando, setGuardando] = useState(false),
+    [busqueda, setBusqueda] = useState("");
+  const { datos, error, cargando } = useDatos<Producto[]>(
+    "/products",
+    revision,
+  );
+  async function guardar(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
-    setMessage("");
+    setGuardando(true);
+    setMensaje("");
     try {
-      const { id, priceCents, availableMilli, ...input } = edit;
-      await send(
+      const { id, priceCents, availableMilli, ...input } = edicion;
+      await enviar(
         "/products" + (id ? "/" + id : ""),
         input,
         id ? "PUT" : "POST",
       );
-      setEdit(null);
-      setRev(rev + 1);
+      setEdicion(null);
+      setRevision(revision + 1);
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setSaving(false);
+      setGuardando(false);
     }
   }
   return (
     <>
-      <Heading
-        eyebrow="CATÁLOGO Y PUBLICACIÓN"
-        title="Repuestos que conectan."
-        description="Un solo catálogo para la tienda y el taller."
+      <Encabezado
+        sobretitulo="CATÁLOGO Y PUBLICACIÓN"
+        titulo="Repuestos que conectan."
+        descripcion="Un solo catálogo para la tienda y el taller."
       >
-        {user!.role === "ADMIN" && (
+        {usuario!.role === "ADMIN" && (
           <button
             className="btn primary"
             onClick={() => {
-              setMessage("");
-              setEdit({ ...blankProduct });
+              setMensaje("");
+              setEdicion({ ...productoVacio });
             }}
           >
             <Plus size={18} /> Nuevo producto
           </button>
         )}
-      </Heading>
-      <Alert message={error} />
+      </Encabezado>
+      <Aviso mensaje={error} />
       <div className="panel">
         <div className="panel-head">
           <h2>
-            Productos <span className="count">{data?.length || 0}</span>
+            Productos <span className="count">{datos?.length || 0}</span>
           </h2>
           <input
             aria-label="Buscar productos"
             placeholder="Buscar nombre o SKU…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
           />
         </div>
-        {loading ? (
-          <Loading />
-        ) : data?.length ? (
+        {cargando ? (
+          <Cargando />
+        ) : datos?.length ? (
           <div className="table-scroll">
             <table>
               <thead>
@@ -544,11 +554,11 @@ function Products() {
                 </tr>
               </thead>
               <tbody>
-                {data
+                {datos
                   .filter((p) =>
                     (p.name + " " + p.sku)
                       .toLowerCase()
-                      .includes(search.toLowerCase()),
+                      .includes(busqueda.toLowerCase()),
                   )
                   .map((p) => (
                     <tr key={p.id}>
@@ -559,13 +569,13 @@ function Products() {
                         </small>
                       </td>
                       <td>{p.category}</td>
-                      <td>{money(p.priceCents, settings.currency)}</td>
+                      <td>{dinero(p.priceCents, configuracion.currency)}</td>
                       <td>
                         {fromMilli(p.availableMilli)} {p.unit}
                       </td>
                       <td>
-                        <Badge
-                          value={
+                        <Insignia
+                          valor={
                             !p.active
                               ? "Inactivo"
                               : p.published
@@ -575,12 +585,15 @@ function Products() {
                         />
                       </td>
                       <td>
-                        {user!.role === "ADMIN" && (
+                        {usuario!.role === "ADMIN" && (
                           <button
                             className="text-link"
                             onClick={() => {
-                              setMessage("");
-                              setEdit({ ...p, price: fromCents(p.priceCents) });
+                              setMensaje("");
+                              setEdicion({
+                                ...p,
+                                price: fromCents(p.priceCents),
+                              });
                             }}
                           >
                             Editar
@@ -593,27 +606,27 @@ function Products() {
             </table>
           </div>
         ) : (
-          <Empty
-            title="Tu catálogo empieza con una pieza"
-            description="Crea productos, registra su ingreso al almacén y publícalos cuando estén listos."
+          <Vacio
+            titulo="Tu catálogo empieza con una pieza"
+            descripcion="Crea productos, registra su ingreso al almacén y publícalos cuando estén listos."
           />
         )}
       </div>
-      {edit && (
+      {edicion && (
         <div className="modal-backdrop">
           <section className="modal">
             <div className="panel-head">
-              <h2>{edit.id ? "Editar producto" : "Nuevo producto"}</h2>
+              <h2>{edicion.id ? "Editar producto" : "Nuevo producto"}</h2>
               <button
                 className="icon"
                 aria-label="Cerrar"
-                onClick={() => setEdit(null)}
+                onClick={() => setEdicion(null)}
               >
                 <X />
               </button>
             </div>
-            <Alert message={message} />
-            <form className="form-grid" onSubmit={save}>
+            <Aviso mensaje={mensaje} />
+            <form className="form-grid" onSubmit={guardar}>
               {[
                 ["name", "Nombre"],
                 ["sku", "SKU único"],
@@ -623,8 +636,8 @@ function Products() {
                 ["unit", "Unidad"],
                 ["price", "Precio de venta"],
                 ["imageUrl", "Imagen pública (HTTPS)"],
-              ].map(([key, title]) => (
-                <Field key={key} label={title}>
+              ].map(([clave, titulo]) => (
+                <Campo key={clave} etiqueta={titulo}>
                   <input
                     required={[
                       "name",
@@ -633,60 +646,63 @@ function Products() {
                       "category",
                       "unit",
                       "price",
-                    ].includes(key)}
-                    value={edit[key]}
+                    ].includes(clave)}
+                    value={edicion[clave]}
                     onChange={(e) =>
-                      setEdit({ ...edit, [key]: e.target.value })
+                      setEdicion({ ...edicion, [clave]: e.target.value })
                     }
                   />
-                </Field>
+                </Campo>
               ))}
-              <ImageUpload
-                onUploaded={(url) => setEdit({ ...edit, imageUrl: url })}
+              <SubirImagen
+                alSubir={(url) => setEdicion({ ...edicion, imageUrl: url })}
               />
-              <Field label="Decimales de cantidad">
+              <Campo etiqueta="Decimales de cantidad">
                 <select
-                  value={edit.precision}
+                  value={edicion.precision}
                   onChange={(e) =>
-                    setEdit({ ...edit, precision: Number(e.target.value) })
+                    setEdicion({
+                      ...edicion,
+                      precision: Number(e.target.value),
+                    })
                   }
                 >
                   {[0, 1, 2, 3].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
                 </select>
-              </Field>
-              <Field label="Descripción">
+              </Campo>
+              <Campo etiqueta="Descripción">
                 <textarea
-                  value={edit.description}
+                  value={edicion.description}
                   onChange={(e) =>
-                    setEdit({ ...edit, description: e.target.value })
+                    setEdicion({ ...edicion, description: e.target.value })
                   }
                 />
-              </Field>
-              <Field label="Compatibilidad declarada">
+              </Campo>
+              <Campo etiqueta="Compatibilidad declarada">
                 <textarea
-                  value={edit.compatibility}
+                  value={edicion.compatibility}
                   onChange={(e) =>
-                    setEdit({ ...edit, compatibility: e.target.value })
+                    setEdicion({ ...edicion, compatibility: e.target.value })
                   }
                 />
-              </Field>
+              </Campo>
               <div className="check-row">
                 {[
                   ["active", "Activo"],
                   ["published", "Publicado en la web"],
                   ["featured", "Destacado"],
-                ].map(([key, title]) => (
-                  <label key={key}>
+                ].map(([clave, titulo]) => (
+                  <label key={clave}>
                     <input
                       type="checkbox"
-                      checked={edit[key]}
+                      checked={edicion[clave]}
                       onChange={(e) =>
-                        setEdit({ ...edit, [key]: e.target.checked })
+                        setEdicion({ ...edicion, [clave]: e.target.checked })
                       }
                     />
-                    {title}
+                    {titulo}
                   </label>
                 ))}
               </div>
@@ -695,9 +711,9 @@ function Products() {
                   La unidad y precisión se conservan una vez que hay
                   movimientos.
                 </p>
-                <button className="btn primary" disabled={saving}>
+                <button className="btn primary" disabled={guardando}>
                   <Save size={17} />
-                  {saving ? "Guardando…" : "Guardar producto"}
+                  {guardando ? "Guardando…" : "Guardar producto"}
                 </button>
               </div>
             </form>
@@ -707,86 +723,88 @@ function Products() {
     </>
   );
 }
-function Inventory() {
-  const { user } = useApp();
-  const [rev, setRev] = useState(0),
-    [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
-  const { data, error } = useData<any>("/inventory", rev);
-  const { data: products } = useData<Product[]>("/products", rev);
-  const { data: warehouses } = useData<any[]>("/warehouses", rev);
-  const [kind, setKind] = useState("IN");
-  const [warehouseForm, setWarehouseForm] = useState<{
+function Inventario() {
+  const { usuario } = useAplicacion();
+  const [revision, setRevision] = useState(0),
+    [mensaje, setMensaje] = useState(""),
+    [ocupado, setOcupado] = useState(false);
+  const { datos, error } = useDatos<any>("/inventory", revision);
+  const { datos: productos } = useDatos<Producto[]>("/products", revision);
+  const { datos: almacenes } = useDatos<any[]>("/warehouses", revision);
+  const [tipo, setTipo] = useState("IN");
+  const [formularioAlmacen, setFormularioAlmacen] = useState<{
     id?: number;
     name: string;
     webEnabled: boolean;
     active: boolean;
   } | null>(null);
-  async function move(e: React.FormEvent<HTMLFormElement>) {
+  async function mover(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget;
-    const fields = Object.fromEntries(new FormData(form));
-    setBusy(true);
-    setMessage("");
+    const formulario = e.currentTarget;
+    const campos = Object.fromEntries(new FormData(formulario));
+    setOcupado(true);
+    setMensaje("");
     try {
-      await send(
+      await enviar(
         "/inventory/movements",
         {
-          ...fields,
-          kind,
-          productId: Number(fields.productId),
-          warehouseId: Number(fields.warehouseId),
-          ...(fields.targetWarehouseId
-            ? { targetWarehouseId: Number(fields.targetWarehouseId) }
+          ...campos,
+          kind: tipo,
+          productId: Number(campos.productId),
+          warehouseId: Number(campos.warehouseId),
+          ...(campos.targetWarehouseId
+            ? { targetWarehouseId: Number(campos.targetWarehouseId) }
             : {}),
         },
         "POST",
         crypto.randomUUID(),
       );
-      setRev(rev + 1);
-      form.reset();
-      setMessage("Movimiento registrado correctamente.");
+      setRevision(revision + 1);
+      formulario.reset();
+      setMensaje("Movimiento registrado correctamente.");
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
-  async function saveWarehouse(e: React.FormEvent<HTMLFormElement>) {
+  async function guardarAlmacen(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!warehouseForm) return;
-    setBusy(true);
-    setMessage("");
+    if (!formularioAlmacen) return;
+    setOcupado(true);
+    setMensaje("");
     try {
-      if (warehouseForm.id)
-        await send(
-          "/warehouses/" + warehouseForm.id,
+      if (formularioAlmacen.id)
+        await enviar(
+          "/warehouses/" + formularioAlmacen.id,
           {
-            name: warehouseForm.name,
-            webEnabled: warehouseForm.webEnabled,
-            active: warehouseForm.active,
+            name: formularioAlmacen.name,
+            webEnabled: formularioAlmacen.webEnabled,
+            active: formularioAlmacen.active,
           },
           "PUT",
         );
       else
-        await send("/warehouses", {
-          name: warehouseForm.name,
-          webEnabled: warehouseForm.webEnabled,
+        await enviar("/warehouses", {
+          name: formularioAlmacen.name,
+          webEnabled: formularioAlmacen.webEnabled,
         });
-      setRev(rev + 1);
-      setWarehouseForm(null);
-      setMessage(warehouseForm.id ? "Almacén actualizado." : "Almacén creado.");
+      setRevision(revision + 1);
+      setFormularioAlmacen(null);
+      setMensaje(
+        formularioAlmacen.id ? "Almacén actualizado." : "Almacén creado.",
+      );
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
-  async function toggleWarehouse(w: any) {
-    setBusy(true);
-    setMessage("");
+  async function alternarAlmacen(w: any) {
+    setOcupado(true);
+    setMensaje("");
     try {
-      await send(
+      await enviar(
         "/warehouses/" + w.id,
         {
           name: w.name,
@@ -795,33 +813,33 @@ function Inventory() {
         },
         "PUT",
       );
-      setRev(rev + 1);
-      setMessage(w.active ? "Almacén desactivado." : "Almacén activado.");
+      setRevision(revision + 1);
+      setMensaje(w.active ? "Almacén desactivado." : "Almacén activado.");
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
     <>
-      <Heading
-        eyebrow="CONTROL DE EXISTENCIAS"
-        title="Cada repuesto, en su lugar."
-        description="Disponibilidad compartida entre pedidos y trabajos del taller."
+      <Encabezado
+        sobretitulo="CONTROL DE EXISTENCIAS"
+        titulo="Cada repuesto, en su lugar."
+        descripcion="Disponibilidad compartida entre pedidos y trabajos del taller."
       />
-      {user!.role === "ADMIN" && (
-        <ReceiptForm refresh={() => setRev(rev + 1)} />
+      {usuario!.role === "ADMIN" && (
+        <FormularioIngreso recargar={() => setRevision(revision + 1)} />
       )}
-      <Alert message={error || message} />
-      {user!.role === "ADMIN" && (
+      <Aviso mensaje={error || mensaje} />
+      {usuario!.role === "ADMIN" && (
         <section className="panel">
           <div className="panel-head">
             <h2>Almacenes</h2>
             <button
               className="text-link"
               onClick={() =>
-                setWarehouseForm({
+                setFormularioAlmacen({
                   name: "",
                   webEnabled: true,
                   active: true,
@@ -842,7 +860,7 @@ function Inventory() {
                 </tr>
               </thead>
               <tbody>
-                {warehouses?.map((w) => (
+                {almacenes?.map((w) => (
                   <tr key={w.id}>
                     <td>{w.name}</td>
                     <td>{w.web_enabled ? "Sí" : "No"}</td>
@@ -856,7 +874,7 @@ function Inventory() {
                         <button
                           className="text-link"
                           onClick={() =>
-                            setWarehouseForm({
+                            setFormularioAlmacen({
                               id: w.id,
                               name: w.name,
                               webEnabled: Boolean(w.web_enabled),
@@ -868,8 +886,8 @@ function Inventory() {
                         </button>
                         <button
                           className="text-link"
-                          disabled={busy}
-                          onClick={() => toggleWarehouse(w)}
+                          disabled={ocupado}
+                          onClick={() => alternarAlmacen(w)}
                         >
                           {w.active ? "Desactivar" : "Activar"}
                         </button>
@@ -880,44 +898,44 @@ function Inventory() {
               </tbody>
             </table>
           </div>
-          {warehouseForm && (
-            <form onSubmit={saveWarehouse} className="form-grid stock-form">
-              <Field label="Nombre del almacén">
+          {formularioAlmacen && (
+            <form onSubmit={guardarAlmacen} className="form-grid stock-form">
+              <Campo etiqueta="Nombre del almacén">
                 <input
                   required
                   minLength={2}
                   maxLength={100}
-                  value={warehouseForm.name}
+                  value={formularioAlmacen.name}
                   onChange={(e) =>
-                    setWarehouseForm({
-                      ...warehouseForm,
+                    setFormularioAlmacen({
+                      ...formularioAlmacen,
                       name: e.target.value,
                     })
                   }
                 />
-              </Field>
+              </Campo>
               <div className="check-row">
                 <label>
                   <input
                     type="checkbox"
-                    checked={warehouseForm.webEnabled}
+                    checked={formularioAlmacen.webEnabled}
                     onChange={(e) =>
-                      setWarehouseForm({
-                        ...warehouseForm,
+                      setFormularioAlmacen({
+                        ...formularioAlmacen,
                         webEnabled: e.target.checked,
                       })
                     }
                   />
                   Atiende pedidos web
                 </label>
-                {warehouseForm.id && (
+                {formularioAlmacen.id && (
                   <label>
                     <input
                       type="checkbox"
-                      checked={warehouseForm.active}
+                      checked={formularioAlmacen.active}
                       onChange={(e) =>
-                        setWarehouseForm({
-                          ...warehouseForm,
+                        setFormularioAlmacen({
+                          ...formularioAlmacen,
                           active: e.target.checked,
                         })
                       }
@@ -927,13 +945,13 @@ function Inventory() {
                 )}
               </div>
               <div className="action-row">
-                <button className="btn primary" disabled={busy}>
-                  {warehouseForm.id ? "Guardar almacén" : "Crear almacén"}
+                <button className="btn primary" disabled={ocupado}>
+                  {formularioAlmacen.id ? "Guardar almacén" : "Crear almacén"}
                 </button>
                 <button
                   type="button"
                   className="text-link"
-                  onClick={() => setWarehouseForm(null)}
+                  onClick={() => setFormularioAlmacen(null)}
                 >
                   Cancelar
                 </button>
@@ -942,16 +960,16 @@ function Inventory() {
           )}
         </section>
       )}
-      {user!.role === "ADMIN" && (
+      {usuario!.role === "ADMIN" && (
         <section className="panel">
           <div className="panel-head">
             <h2>Registrar movimiento</h2>
           </div>
-          <form onSubmit={move} className="form-grid stock-form">
-            <Field label="Producto">
+          <form onSubmit={mover} className="form-grid stock-form">
+            <Campo etiqueta="Producto">
               <select required name="productId">
                 <option value="">Selecciona un SKU</option>
-                {products
+                {productos
                   ?.filter((p) => p.active)
                   .map((p) => (
                     <option key={p.id} value={p.id}>
@@ -959,17 +977,17 @@ function Inventory() {
                     </option>
                   ))}
               </select>
-            </Field>
-            <Field label="Operación">
-              <select value={kind} onChange={(e) => setKind(e.target.value)}>
+            </Campo>
+            <Campo etiqueta="Operación">
+              <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
                 <option value="IN">Ingreso</option>
                 <option value="OUT">Salida / ajuste</option>
                 <option value="TRANSFER">Transferencia</option>
               </select>
-            </Field>
-            <Field label="Almacén de origen / ingreso">
+            </Campo>
+            <Campo etiqueta="Almacén de origen / ingreso">
               <select required name="warehouseId">
-                {warehouses
+                {almacenes
                   ?.filter((w) => w.active)
                   .map((w) => (
                     <option value={w.id} key={w.id}>
@@ -977,11 +995,11 @@ function Inventory() {
                     </option>
                   ))}
               </select>
-            </Field>
-            {kind === "TRANSFER" && (
-              <Field label="Almacén destino">
+            </Campo>
+            {tipo === "TRANSFER" && (
+              <Campo etiqueta="Almacén destino">
                 <select required name="targetWarehouseId">
-                  {warehouses
+                  {almacenes
                     ?.filter((w) => w.active)
                     .map((w) => (
                       <option value={w.id} key={w.id}>
@@ -989,9 +1007,9 @@ function Inventory() {
                       </option>
                     ))}
                 </select>
-              </Field>
+              </Campo>
             )}
-            <Field label="Cantidad">
+            <Campo etiqueta="Cantidad">
               <input
                 name="quantity"
                 required
@@ -999,12 +1017,12 @@ function Inventory() {
                 min="0.001"
                 step="0.001"
               />
-            </Field>
-            <Field label="Motivo / proveedor / documento de entrada">
+            </Campo>
+            <Campo etiqueta="Motivo / proveedor / documento de entrada">
               <input name="reason" required minLength={3} />
-            </Field>
-            <button className="btn primary" disabled={busy}>
-              {busy ? "Registrando…" : "Registrar movimiento"}
+            </Campo>
+            <button className="btn primary" disabled={ocupado}>
+              {ocupado ? "Registrando…" : "Registrar movimiento"}
             </button>
           </form>
         </section>
@@ -1014,7 +1032,7 @@ function Inventory() {
           <h2>Existencias por almacén</h2>
           <span>Físico − reservado = disponible</span>
         </div>
-        {data?.balances.length ? (
+        {datos?.balances.length ? (
           <div className="table-scroll">
             <table>
               <thead>
@@ -1027,7 +1045,7 @@ function Inventory() {
                 </tr>
               </thead>
               <tbody>
-                {data.balances.map((x: any) => (
+                {datos.balances.map((x: any) => (
                   <tr key={x.product_id + "-" + x.warehouse_id}>
                     <td>
                       <b>{x.name}</b>
@@ -1048,9 +1066,9 @@ function Inventory() {
             </table>
           </div>
         ) : (
-          <Empty
-            title="Aún no hay existencias registradas"
-            description="Registra un ingreso para habilitar stock en un almacén."
+          <Vacio
+            titulo="Aún no hay existencias registradas"
+            descripcion="Registra un ingreso para habilitar stock en un almacén."
           />
         )}
       </section>
@@ -1070,9 +1088,9 @@ function Inventory() {
               </tr>
             </thead>
             <tbody>
-              {data?.movements.map((x: any) => (
+              {datos?.movements.map((x: any) => (
                 <tr key={x.id}>
-                  <td>{date(x.created_at)}</td>
+                  <td>{fecha(x.created_at)}</td>
                   <td>{x.name}</td>
                   <td>{x.warehouse}</td>
                   <td>
@@ -1089,69 +1107,75 @@ function Inventory() {
     </>
   );
 }
-function SettingsPage() {
-  const { setSettings } = useApp();
-  const { data, error } = useData<SiteSettings>("/settings");
-  const [form, setForm] = useState<any>(null),
-    [inventoryText, setInventoryText] = useState(""),
-    [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
+function Configuracion() {
+  const { setConfiguracion } = useAplicacion();
+  const { datos, error } = useDatos<SiteSettings>("/settings");
+  const [formulario, setFormulario] = useState<any>(null),
+    [textoInventario, setTextoInventario] = useState(""),
+    [mensaje, setMensaje] = useState(""),
+    [ocupado, setOcupado] = useState(false);
   useEffect(() => {
-    if (data) {
-      setForm(data);
-      setInventoryText((data.inventoryItems || inventoryDefaults).join("\n"));
+    if (datos) {
+      setFormulario(datos);
+      setTextoInventario(
+        (datos.inventoryItems || inventoryDefaults).join("\n"),
+      );
     }
-  }, [data]);
-  async function submit(e: React.FormEvent) {
+  }, [datos]);
+  async function enviarFormulario(e: React.FormEvent) {
     e.preventDefault();
-    const inventoryItems = inventoryText
+    const articulosInventario = textoInventario
       .split(/\r?\n/)
       .map((x) => x.trim())
       .filter(Boolean);
-    if (!inventoryItems.length) {
-      setMessage("El inventario debe tener al menos un elemento.");
+    if (!articulosInventario.length) {
+      setMensaje("El inventario debe tener al menos un elemento.");
       return;
     }
-    if (inventoryItems.length > 60) {
-      setMessage("El inventario admite hasta 60 elementos.");
+    if (articulosInventario.length > 60) {
+      setMensaje("El inventario admite hasta 60 elementos.");
       return;
     }
-    const seen = new Set<string>();
-    const duplicated = inventoryItems.find((x) => {
-      const key = x.toLowerCase();
-      if (seen.has(key)) return true;
-      seen.add(key);
+    const vistos = new Set<string>();
+    const duplicados = articulosInventario.find((x) => {
+      const clave = x.toLowerCase();
+      if (vistos.has(clave)) return true;
+      vistos.add(clave);
       return false;
     });
-    if (duplicated) {
-      setMessage(`El elemento "${duplicated}" está repetido en el inventario.`);
+    if (duplicados) {
+      setMensaje(`El elemento "${duplicados}" está repetido en el inventario.`);
       return;
     }
-    setBusy(true);
-    setMessage("");
+    setOcupado(true);
+    setMensaje("");
     try {
-      const s = await send("/settings", { ...form, inventoryItems }, "PUT");
-      setSettings(s);
-      setInventoryText(s.inventoryItems.join("\n"));
-      setMessage(
+      const s = await enviar(
+        "/settings",
+        { ...formulario, inventoryItems: articulosInventario },
+        "PUT",
+      );
+      setConfiguracion(s);
+      setTextoInventario(s.inventoryItems.join("\n"));
+      setMensaje(
         "Configuración actualizada. El sitio y el panel usan la misma identidad.",
       );
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
     <>
-      <Heading
-        eyebrow="IDENTIDAD Y CONTENIDO"
-        title="Hazlo tuyo."
-        description="Personaliza el negocio, el sitio público y los documentos desde un solo lugar."
+      <Encabezado
+        sobretitulo="IDENTIDAD Y CONTENIDO"
+        titulo="Hazlo tuyo."
+        descripcion="Personaliza el negocio, el sitio público y los documentos desde un solo lugar."
       />
-      <Alert message={error || message} />
-      {form && (
-        <form className="panel form-grid" onSubmit={submit}>
+      <Aviso mensaje={error || mensaje} />
+      {formulario && (
+        <form className="panel form-grid" onSubmit={enviarFormulario}>
           {[
             ["name", "Nombre comercial"],
             ["legalName", "Razón social"],
@@ -1164,53 +1188,59 @@ function SettingsPage() {
             ["primaryColor", "Color principal"],
             ["orderPrefix", "Prefijo de órdenes de servicio"],
             ["salePrefix", "Prefijo de pedidos de venta"],
-          ].map(([key, title]) => (
-            <Field key={key} label={title}>
+          ].map(([clave, titulo]) => (
+            <Campo key={clave} etiqueta={titulo}>
               <input
-                required={["name", "orderPrefix", "salePrefix"].includes(key)}
-                type={key === "primaryColor" ? "color" : "text"}
-                value={form[key]}
-                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                required={["name", "orderPrefix", "salePrefix"].includes(clave)}
+                type={clave === "primaryColor" ? "color" : "text"}
+                value={formulario[clave]}
+                onChange={(e) =>
+                  setFormulario({ ...formulario, [clave]: e.target.value })
+                }
               />
-            </Field>
+            </Campo>
           ))}
-          <Field label="Moneda">
+          <Campo etiqueta="Moneda">
             <select
-              value={form.currency}
-              onChange={(e) => setForm({ ...form, currency: e.target.value })}
+              value={formulario.currency}
+              onChange={(e) =>
+                setFormulario({ ...formulario, currency: e.target.value })
+              }
             >
               <option>PEN</option>
               <option>USD</option>
             </select>
-          </Field>
+          </Campo>
           {[
             ["headline", "Titular de Inicio"],
             ["introduction", "Introducción"],
             ["about", "Texto de Nosotros"],
             ["authorizationText", "Texto de autorización"],
             ["deliveryText", "Texto de entrega"],
-          ].map(([key, title]) => (
-            <Field key={key} label={title}>
+          ].map(([clave, titulo]) => (
+            <Campo key={clave} etiqueta={titulo}>
               <textarea
-                value={form[key]}
-                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                value={formulario[clave]}
+                onChange={(e) =>
+                  setFormulario({ ...formulario, [clave]: e.target.value })
+                }
               />
-            </Field>
+            </Campo>
           ))}
-          <ImageUpload
-            onUploaded={(url) => setForm({ ...form, logoUrl: url })}
+          <SubirImagen
+            alSubir={(url) => setFormulario({ ...formulario, logoUrl: url })}
           />
-          <Field label="Inventario de recepción (un elemento por línea)">
+          <Campo etiqueta="Inventario de recepción (un elemento por línea)">
             <textarea
-              value={inventoryText}
-              onChange={(e) => setInventoryText(e.target.value)}
+              value={textoInventario}
+              onChange={(e) => setTextoInventario(e.target.value)}
             />
-          </Field>
+          </Campo>
           <div className="form-end">
             <p>La identidad de los documentos anteriores se conserva.</p>
-            <button className="btn primary" disabled={busy}>
+            <button className="btn primary" disabled={ocupado}>
               <Save size={17} />
-              {busy ? "Guardando…" : "Guardar configuración"}
+              {ocupado ? "Guardando…" : "Guardar configuración"}
             </button>
           </div>
         </form>
@@ -1218,65 +1248,65 @@ function SettingsPage() {
     </>
   );
 }
-function UsersPage() {
-  const [rev, setRev] = useState(0),
-    [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
-  const { data, error } = useData<any[]>("/users", rev);
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
+function Usuarios() {
+  const [revision, setRevision] = useState(0),
+    [mensaje, setMensaje] = useState(""),
+    [ocupado, setOcupado] = useState(false);
+  const { datos, error } = useDatos<any[]>("/users", revision);
+  async function enviarFormulario(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = e.currentTarget;
-    setBusy(true);
+    setOcupado(true);
     try {
-      await send("/users", Object.fromEntries(new FormData(f)));
-      setRev(rev + 1);
+      await enviar("/users", Object.fromEntries(new FormData(f)));
+      setRevision(revision + 1);
       f.reset();
-      setMessage("Usuario creado.");
+      setMensaje("Usuario creado.");
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
-  async function toggle(u: any) {
-    setBusy(true);
-    setMessage("");
+  async function alternar(u: any) {
+    setOcupado(true);
+    setMensaje("");
     try {
-      await send("/users/" + u.id + "/active", { active: !u.active });
-      setRev(rev + 1);
-      setMessage(u.active ? "Usuario desactivado." : "Usuario activado.");
+      await enviar("/users/" + u.id + "/active", { active: !u.active });
+      setRevision(revision + 1);
+      setMensaje(u.active ? "Usuario desactivado." : "Usuario activado.");
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
     <>
-      <Heading
-        eyebrow="EQUIPO"
-        title="Las personas detrás del servicio."
-        description="Acceso por roles, verificado también en el servidor."
+      <Encabezado
+        sobretitulo="EQUIPO"
+        titulo="Las personas detrás del servicio."
+        descripcion="Acceso por roles, verificado también en el servidor."
       />
-      <Alert message={error || message} />
-      <form className="panel form-grid" onSubmit={submit}>
-        <Field label="Nombre">
+      <Aviso mensaje={error || mensaje} />
+      <form className="panel form-grid" onSubmit={enviarFormulario}>
+        <Campo etiqueta="Nombre">
           <input name="name" required />
-        </Field>
-        <Field label="Correo">
+        </Campo>
+        <Campo etiqueta="Correo">
           <input name="email" type="email" required />
-        </Field>
-        <Field label="Contraseña inicial (mínimo 12 caracteres)">
+        </Campo>
+        <Campo etiqueta="Contraseña inicial (mínimo 12 caracteres)">
           <input name="password" type="password" required minLength={12} />
-        </Field>
-        <Field label="Rol">
+        </Campo>
+        <Campo etiqueta="Rol">
           <select name="role">
             <option value="ADVISOR">Asesor</option>
             <option value="TECHNICIAN">Técnico</option>
             <option value="ADMIN">Administrador</option>
           </select>
-        </Field>
-        <button className="btn primary" disabled={busy}>
+        </Campo>
+        <button className="btn primary" disabled={ocupado}>
           Crear usuario
         </button>
       </form>
@@ -1292,11 +1322,11 @@ function UsersPage() {
             </tr>
           </thead>
           <tbody>
-            {data?.map((u) => (
+            {datos?.map((u) => (
               <tr key={u.id}>
                 <td>{u.name}</td>
                 <td>{u.email}</td>
-                <td>{labels[u.role]}</td>
+                <td>{etiquetas[u.role]}</td>
                 <td>
                   <span className={"badge " + (u.active ? "green" : "red")}>
                     {u.active ? "Activo" : "Inactivo"}
@@ -1305,8 +1335,8 @@ function UsersPage() {
                 <td>
                   <button
                     className="text-link"
-                    disabled={busy}
-                    onClick={() => toggle(u)}
+                    disabled={ocupado}
+                    onClick={() => alternar(u)}
                   >
                     {u.active ? "Desactivar" : "Activar"}
                   </button>
@@ -1319,16 +1349,16 @@ function UsersPage() {
     </>
   );
 }
-function Audit() {
-  const { data, error } = useData<any[]>("/audit");
+function Auditoria() {
+  const { datos, error } = useDatos<any[]>("/audit");
   return (
     <>
-      <Heading
-        eyebrow="TRAZABILIDAD"
-        title="Cada cambio tiene una historia."
-        description="Últimos 200 eventos operativos de la instalación."
+      <Encabezado
+        sobretitulo="TRAZABILIDAD"
+        titulo="Cada cambio tiene una historia."
+        descripcion="Últimos 200 eventos operativos de la instalación."
       />
-      <Alert message={error} />
+      <Aviso mensaje={error} />
       <div className="panel table-scroll">
         <table>
           <thead>
@@ -1340,9 +1370,9 @@ function Audit() {
             </tr>
           </thead>
           <tbody>
-            {data?.map((x) => (
+            {datos?.map((x) => (
               <tr key={x.id}>
-                <td>{date(x.created_at)}</td>
+                <td>{fecha(x.created_at)}</td>
                 <td>{x.user_name || "Web pública"}</td>
                 <td>{x.action}</td>
                 <td>
@@ -1356,78 +1386,80 @@ function Audit() {
     </>
   );
 }
-function Sales() {
-  const { path, navigate, settings } = useApp();
-  const orderId = path.split("/")[3];
-  const [rev, setRev] = useState(0),
-    [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
-  const { data, error } = useData<any>(
-    orderId ? "/sales/" + orderId : "/sales",
-    rev,
+function Ventas() {
+  const { ruta, navegar, configuracion } = useAplicacion();
+  const idPedido = ruta.split("/")[3];
+  const [revision, setRevision] = useState(0),
+    [mensaje, setMensaje] = useState(""),
+    [ocupado, setOcupado] = useState(false);
+  const { datos, error } = useDatos<any>(
+    idPedido ? "/sales/" + idPedido : "/sales",
+    revision,
   );
-  async function action(status: string) {
-    setBusy(true);
-    setMessage("");
+  async function accion(estado: string) {
+    setOcupado(true);
+    setMensaje("");
     try {
-      await send("/sales/" + orderId + "/status", { status });
-      setRev(rev + 1);
+      await enviar("/sales/" + idPedido + "/status", { status: estado });
+      setRevision(revision + 1);
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
-  async function pay(e: React.FormEvent<HTMLFormElement>) {
+  async function pagar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setBusy(true);
-    setMessage("");
+    setOcupado(true);
+    setMensaje("");
     try {
-      await send(
-        "/sales/" + orderId + "/payments",
+      await enviar(
+        "/sales/" + idPedido + "/payments",
         Object.fromEntries(new FormData(e.currentTarget)),
         "POST",
         crypto.randomUUID(),
       );
-      setRev(rev + 1);
+      setRevision(revision + 1);
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
     <>
-      <Heading
-        eyebrow="VENTAS Y PEDIDOS"
-        title={
-          orderId
+      <Encabezado
+        sobretitulo="VENTAS Y PEDIDOS"
+        titulo={
+          idPedido
             ? "Pedido " +
-              (data?.sale_prefix || "PV") +
+              (datos?.sale_prefix || "PV") +
               "-" +
-              String(orderId).padStart(6, "0")
+              String(idPedido).padStart(6, "0")
             : "Del catálogo a tus manos."
         }
-        description="Confirmación, pago manual y retiro en tienda."
+        descripcion="Confirmación, pago manual y retiro en tienda."
       />
-      <Alert message={error || message} />
-      {orderId ? (
+      <Aviso mensaje={error || mensaje} />
+      {idPedido ? (
         <>
-          <Link to="/app/sales" className="text-link">
+          <Enlace destino="/app/sales" className="text-link">
             <ArrowLeft size={16} /> Todos los pedidos
-          </Link>
-          {data && (
+          </Enlace>
+          {datos && (
             <>
               <section className="panel">
                 <div className="panel-head">
-                  <h2>{data.customer_name}</h2>
-                  <Badge value={data.status} />
+                  <h2>{datos.customer_name}</h2>
+                  <Insignia valor={datos.status} />
                 </div>
                 <p>
-                  {data.phone} · {data.email}
+                  {datos.phone} · {datos.email}
                 </p>
-                <p>{data.notes}</p>
-                <p>Reserva hasta {date(data.expires_at)} · Retiro en tienda</p>
+                <p>{datos.notes}</p>
+                <p>
+                  Reserva hasta {fecha(datos.expires_at)} · Retiro en tienda
+                </p>
                 <table>
                   <thead>
                     <tr>
@@ -1438,7 +1470,7 @@ function Sales() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.lines.map((x: any) => (
+                    {datos.lines.map((x: any) => (
                       <tr key={x.id}>
                         <td>
                           {x.name}
@@ -1447,55 +1479,57 @@ function Sales() {
                         <td>
                           {fromMilli(x.quantity_milli)} {x.unit}
                         </td>
-                        <td>{money(x.price_cents, data.currency)}</td>
-                        <td>{money(x.total_cents, data.currency)}</td>
+                        <td>{dinero(x.price_cents, datos.currency)}</td>
+                        <td>{dinero(x.total_cents, datos.currency)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 <div className="totals">
-                  <b>Total {money(data.total_cents, data.currency)}</b>
-                  <span>Pagado {money(data.payment_cents, data.currency)}</span>
+                  <b>Total {dinero(datos.total_cents, datos.currency)}</b>
+                  <span>
+                    Pagado {dinero(datos.payment_cents, datos.currency)}
+                  </span>
                 </div>
                 <div className="action-row">
-                  {data.status === "PENDING" && (
+                  {datos.status === "PENDING" && (
                     <button
                       className="btn primary"
-                      disabled={busy}
-                      onClick={() => action("CONFIRMED")}
+                      disabled={ocupado}
+                      onClick={() => accion("CONFIRMED")}
                     >
                       Confirmar pedido
                     </button>
                   )}
-                  {data.status === "CONFIRMED" && (
+                  {datos.status === "CONFIRMED" && (
                     <button
                       className="btn primary"
-                      disabled={busy}
-                      onClick={() => action("READY")}
+                      disabled={ocupado}
+                      onClick={() => accion("READY")}
                     >
                       Listo para retiro
                     </button>
                   )}
-                  {data.status === "READY" && (
+                  {datos.status === "READY" && (
                     <button
                       className="btn primary"
-                      disabled={busy}
-                      onClick={() => action("DELIVERED")}
+                      disabled={ocupado}
+                      onClick={() => accion("DELIVERED")}
                     >
                       Entregar y descontar stock
                     </button>
                   )}
                   {!["DELIVERED", "CANCELLED", "EXPIRED"].includes(
-                    data.status,
+                    datos.status,
                   ) && (
                     <button
                       className="btn secondary"
-                      disabled={busy}
+                      disabled={ocupado}
                       onClick={() => {
                         if (
                           confirm("¿Cancelar el pedido y liberar sus reservas?")
                         )
-                          void action("CANCELLED");
+                          void accion("CANCELLED");
                       }}
                     >
                       Cancelar pedido
@@ -1503,11 +1537,11 @@ function Sales() {
                   )}
                 </div>
               </section>
-              {["CONFIRMED", "READY"].includes(data.status) &&
-                data.payment_cents < data.total_cents && (
-                  <form className="panel form-grid" onSubmit={pay}>
+              {["CONFIRMED", "READY"].includes(datos.status) &&
+                datos.payment_cents < datos.total_cents && (
+                  <form className="panel form-grid" onSubmit={pagar}>
                     <h2 className="wide">Registrar pago manual</h2>
-                    <Field label="Monto">
+                    <Campo etiqueta="Monto">
                       <input
                         name="amount"
                         required
@@ -1515,34 +1549,37 @@ function Sales() {
                         step="0.01"
                         min="0.01"
                         defaultValue={fromCents(
-                          data.total_cents - data.payment_cents,
+                          datos.total_cents - datos.payment_cents,
                         )}
                       />
-                    </Field>
-                    <Field label="Referencia / medio de pago">
+                    </Campo>
+                    <Campo etiqueta="Referencia / medio de pago">
                       <input name="reference" required minLength={3} />
-                    </Field>
-                    <button className="btn primary" disabled={busy}>
+                    </Campo>
+                    <button className="btn primary" disabled={ocupado}>
                       Registrar pago
                     </button>
                   </form>
                 )}
               <div className="panel">
                 <h2>Pagos registrados</h2>
-                {data.payments.map((p: any) => (
+                {datos.payments.map((p: any) => (
                   <p key={p.id}>
-                    {date(p.created_at)} · {p.reference} ·{" "}
-                    {money(p.amount_cents, data.currency)}
+                    {fecha(p.created_at)} · {p.reference} ·{" "}
+                    {dinero(p.amount_cents, datos.currency)}
                   </p>
                 ))}
               </div>
-              <SaleExtras order={data} refresh={() => setRev(rev + 1)} />
+              <ExtrasVenta
+                pedido={datos}
+                recargar={() => setRevision(revision + 1)}
+              />
             </>
           )}
         </>
       ) : (
         <section className="panel">
-          {data?.length ? (
+          {datos?.length ? (
             <div className="table-scroll">
               <table>
                 <thead>
@@ -1555,11 +1592,11 @@ function Sales() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.map((o: any) => (
+                  {datos.map((o: any) => (
                     <tr
                       key={o.id}
                       className="clickable"
-                      onClick={() => navigate("/app/sales/" + o.id)}
+                      onClick={() => navegar("/app/sales/" + o.id)}
                     >
                       <td>
                         <b>
@@ -1568,13 +1605,16 @@ function Sales() {
                         </b>
                         <small>{o.customer_name}</small>
                       </td>
-                      <td>{date(o.created_at)}</td>
+                      <td>{fecha(o.created_at)}</td>
                       <td>
-                        {money(o.total_cents, o.currency || settings.currency)}
+                        {dinero(
+                          o.total_cents,
+                          o.currency || configuracion.currency,
+                        )}
                       </td>
-                      <td>{money(o.payment_cents, o.currency)}</td>
+                      <td>{dinero(o.payment_cents, o.currency)}</td>
                       <td>
-                        <Badge value={o.status} />
+                        <Insignia valor={o.status} />
                       </td>
                     </tr>
                   ))}
@@ -1582,9 +1622,9 @@ function Sales() {
               </table>
             </div>
           ) : (
-            <Empty
-              title="El próximo pedido llegará aquí"
-              description="Publica repuestos con stock disponible para comenzar a recibir pedidos desde la web."
+            <Vacio
+              titulo="El próximo pedido llegará aquí"
+              descripcion="Publica repuestos con stock disponible para comenzar a recibir pedidos desde la web."
             />
           )}
         </section>
@@ -1593,7 +1633,7 @@ function Sales() {
   );
 }
 
-const serviceBlank = {
+const servicioVacio = {
   customer: "",
   document: "",
   phone: "",
@@ -1610,8 +1650,8 @@ const serviceBlank = {
   kind: "MP",
   interval: "",
   request: "",
-  inventory: inventoryDefaults.map((name) => ({
-    name,
+  inventory: inventoryDefaults.map((nombre) => ({
+    name: nombre,
     answer: "PENDIENTE",
     observation: "",
   })),
@@ -1623,91 +1663,98 @@ const serviceBlank = {
   authorization: "",
   estimatedAt: "",
 };
-function Services() {
-  const { path, navigate, user, settings } = useApp();
-  const segment = path.split("/")[3];
-  const [rev, setRev] = useState(0),
-    [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
-  const { data, error } = useData<any>(
-    segment && segment !== "new" ? "/services/" + segment : "/services",
-    rev,
+function Servicios() {
+  const { ruta, navegar, usuario, configuracion } = useAplicacion();
+  const segmento = ruta.split("/")[3];
+  const [revision, setRevision] = useState(0),
+    [mensaje, setMensaje] = useState(""),
+    [ocupado, setOcupado] = useState(false);
+  const { datos, error } = useDatos<any>(
+    segmento && segmento !== "new" ? "/services/" + segmento : "/services",
+    revision,
   );
-  const [form, setForm] = useState<any>(() => {
+  const [formulario, setFormulario] = useState<any>(() => {
     try {
       return (
         JSON.parse(
           sessionStorage.getItem("taller-service-draft") || "null",
         ) || {
-          ...serviceBlank,
-          inventory: (settings.inventoryItems || inventoryDefaults).map(
-            (name) => ({ name, answer: "PENDIENTE", observation: "" }),
+          ...servicioVacio,
+          inventory: (configuracion.inventoryItems || inventoryDefaults).map(
+            (nombre) => ({
+              name: nombre,
+              answer: "PENDIENTE",
+              observation: "",
+            }),
           ),
-          authorization: settings.authorizationText,
+          authorization: configuracion.authorizationText,
         }
       );
     } catch {
       return {
-        ...serviceBlank,
-        inventory: (settings.inventoryItems || inventoryDefaults).map(
-          (name) => ({ name, answer: "PENDIENTE", observation: "" }),
+        ...servicioVacio,
+        inventory: (configuracion.inventoryItems || inventoryDefaults).map(
+          (nombre) => ({ name: nombre, answer: "PENDIENTE", observation: "" }),
         ),
-        authorization: settings.authorizationText,
+        authorization: configuracion.authorizationText,
       };
     }
   });
-  const [work, setWork] = useState<any>(null);
-  const { data: products } = useData<Product[]>("/products");
+  const [trabajo, setTrabajo] = useState<any>(null);
+  const { datos: products } = useDatos<Producto[]>("/products");
   useEffect(() => {
-    if (data?.snapshot)
-      setWork({
-        status: data.status,
-        workNotes: data.work_notes,
-        verification: data.verification,
-        deliveryNotes: data.delivery_notes,
-        deliveredTo: data.delivered_to,
+    if (datos?.snapshot)
+      setTrabajo({
+        status: datos.status,
+        workNotes: datos.work_notes,
+        verification: datos.verification,
+        deliveryNotes: datos.delivery_notes,
+        deliveredTo: datos.delivered_to,
       });
-  }, [data]);
+  }, [datos]);
   useEffect(() => {
-    if (segment === "new")
-      sessionStorage.setItem("taller-service-draft", JSON.stringify(form));
-  }, [form, segment]);
-  async function create(e: React.FormEvent) {
+    if (segmento === "new")
+      sessionStorage.setItem(
+        "taller-service-draft",
+        JSON.stringify(formulario),
+      );
+  }, [formulario, segmento]);
+  async function crear(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
-    setMessage("");
+    setOcupado(true);
+    setMensaje("");
     try {
-      const result = await send("/services", form);
+      const resultado = await enviar("/services", formulario);
       sessionStorage.removeItem("taller-service-draft");
-      setRev(rev + 1);
-      navigate("/app/services/" + result.id);
+      setRevision(revision + 1);
+      navegar("/app/services/" + resultado.id);
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
-  async function save(e: React.FormEvent) {
+  async function guardar(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
-    setMessage("");
+    setOcupado(true);
+    setMensaje("");
     try {
-      await send("/services/" + segment, work, "PUT");
-      setRev(rev + 1);
-      setMessage("Expediente actualizado.");
+      await enviar("/services/" + segmento, trabajo, "PUT");
+      setRevision(revision + 1);
+      setMensaje("Expediente actualizado.");
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   async function material(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget));
-    setBusy(true);
+    setOcupado(true);
     try {
-      await send(
-        "/services/" + segment + "/materials",
+      await enviar(
+        "/services/" + segmento + "/materials",
         {
           ...f,
           productId: Number(f.productId),
@@ -1716,53 +1763,53 @@ function Services() {
         "POST",
         crypto.randomUUID(),
       );
-      setRev(rev + 1);
+      setRevision(revision + 1);
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
-  async function materialsAction(action: string) {
-    setBusy(true);
+  async function accionMateriales(accion: string) {
+    setOcupado(true);
     try {
-      await send("/services/" + segment + "/materials", { action });
-      setRev(rev + 1);
+      await enviar("/services/" + segmento + "/materials", { action: accion });
+      setRevision(revision + 1);
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
     <>
-      <Heading
-        eyebrow="TALLER / EXPEDIENTES"
-        title={
-          segment === "new"
+      <Encabezado
+        sobretitulo="TALLER / EXPEDIENTES"
+        titulo={
+          segmento === "new"
             ? "Todo empieza con el checklist."
-            : segment
+            : segmento
               ? "Expediente " +
-                (data?.workshop?.orderPrefix || settings.orderPrefix) +
+                (datos?.workshop?.orderPrefix || configuracion.orderPrefix) +
                 "-" +
-                String(segment).padStart(6, "0")
+                String(segmento).padStart(6, "0")
               : "Cada vehículo, su historia."
         }
-        description="Recepción, trabajo, materiales y entrega vinculados al mismo expediente."
+        descripcion="Recepción, trabajo, materiales y entrega vinculados al mismo expediente."
       >
-        {!segment && user!.role !== "TECHNICIAN" && (
-          <Link className="btn primary" to="/app/services/new">
+        {!segmento && usuario!.role !== "TECHNICIAN" && (
+          <Enlace className="btn primary" destino="/app/services/new">
             <Plus size={18} /> Nuevo checklist
-          </Link>
+          </Enlace>
         )}
-      </Heading>
-      <Alert message={error || message} />
-      {segment === "new" ? (
+      </Encabezado>
+      <Aviso mensaje={error || mensaje} />
+      {segmento === "new" ? (
         <>
-          <Link className="text-link" to="/app/services">
+          <Enlace className="text-link" destino="/app/services">
             <ArrowLeft size={16} /> Volver
-          </Link>
-          <form onSubmit={create} className="panel form-grid">
+          </Enlace>
+          <form onSubmit={crear} className="panel form-grid">
             <h2 className="wide">01 / Cliente y vehículo</h2>
             {[
               ["customer", "Cliente / solicitante"],
@@ -1776,91 +1823,105 @@ function Services() {
               ["color", "Color"],
               ["engine", "Motor"],
               ["vin", "VIN / chasis"],
-            ].map(([key, title]) => (
-              <Field key={key} label={title}>
+            ].map(([clave, titulo]) => (
+              <Campo key={clave} etiqueta={titulo}>
                 <input
-                  required={["customer", "plate"].includes(key)}
-                  value={form[key]}
-                  onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                  required={["customer", "plate"].includes(clave)}
+                  value={formulario[clave]}
+                  onChange={(e) =>
+                    setFormulario({ ...formulario, [clave]: e.target.value })
+                  }
                 />
-              </Field>
+              </Campo>
             ))}
-            <Field label="Odómetro de ingreso (km)">
+            <Campo etiqueta="Odómetro de ingreso (km)">
               <input
                 type="number"
                 required
                 min="0"
-                value={form.mileage}
+                value={formulario.mileage}
                 onChange={(e) =>
-                  setForm({ ...form, mileage: Number(e.target.value) })
+                  setFormulario({
+                    ...formulario,
+                    mileage: Number(e.target.value),
+                  })
                 }
               />
-            </Field>
-            <Field label="Combustible">
+            </Campo>
+            <Campo etiqueta="Combustible">
               <select
-                value={form.fuel}
-                onChange={(e) => setForm({ ...form, fuel: e.target.value })}
+                value={formulario.fuel}
+                onChange={(e) =>
+                  setFormulario({ ...formulario, fuel: e.target.value })
+                }
               >
                 {["VACIO", "1/4", "1/2", "3/4", "LLENO"].map((v) => (
                   <option key={v}>{v}</option>
                 ))}
               </select>
-            </Field>
+            </Campo>
             <h2 className="wide">02 / Solicitud y estado de ingreso</h2>
-            <Field label="Tipo de atención">
+            <Campo etiqueta="Tipo de atención">
               <select
-                value={form.kind}
-                onChange={(e) => setForm({ ...form, kind: e.target.value })}
+                value={formulario.kind}
+                onChange={(e) =>
+                  setFormulario({ ...formulario, kind: e.target.value })
+                }
               >
                 <option value="MP">Mantenimiento preventivo</option>
                 <option value="CORRECTIVO">Correctivo</option>
                 <option value="AMBOS">MP y correctivo</option>
                 <option value="DIAGNOSTICO">Diagnóstico</option>
               </select>
-            </Field>
-            <Field label="Intervalo / plan aplicable">
+            </Campo>
+            <Campo etiqueta="Intervalo / plan aplicable">
               <input
-                value={form.interval}
-                onChange={(e) => setForm({ ...form, interval: e.target.value })}
-              />
-            </Field>
-            <Field label="Entrega estimada">
-              <input
-                type="datetime-local"
-                value={form.estimatedAt}
+                value={formulario.interval}
                 onChange={(e) =>
-                  setForm({ ...form, estimatedAt: e.target.value })
+                  setFormulario({ ...formulario, interval: e.target.value })
                 }
               />
-            </Field>
+            </Campo>
+            <Campo etiqueta="Entrega estimada">
+              <input
+                type="datetime-local"
+                value={formulario.estimatedAt}
+                onChange={(e) =>
+                  setFormulario({ ...formulario, estimatedAt: e.target.value })
+                }
+              />
+            </Campo>
             {[
               ["request", "Requerimientos / síntomas"],
               ["damages", "Daños: zona y marca A / X / O / F"],
               ["tires", "Profundidad de neumáticos por posición (mm)"],
               ["mats", "Estado y sujeción de alfombras"],
               ["valuables", "Objetos declarados"],
-            ].map(([key, title]) => (
-              <Field key={key} label={title}>
+            ].map(([clave, titulo]) => (
+              <Campo key={clave} etiqueta={titulo}>
                 <textarea
-                  required={key === "request"}
-                  value={form[key]}
-                  onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                  required={clave === "request"}
+                  value={formulario[clave]}
+                  onChange={(e) =>
+                    setFormulario({ ...formulario, [clave]: e.target.value })
+                  }
                 />
-              </Field>
+              </Campo>
             ))}
             <h2 className="wide">03 / Inventario recibido</h2>
             <div className="wide inventory-checks">
-              {form.inventory.map((item: any, index: number) => (
-                <div key={index}>
-                  <b>{item.name}</b>
+              {formulario.inventory.map((elemento: any, indice: number) => (
+                <div key={indice}>
+                  <b>{elemento.name}</b>
                   <select
-                    aria-label={item.name}
-                    value={item.answer}
+                    aria-label={elemento.name}
+                    value={elemento.answer}
                     onChange={(e) =>
-                      setForm({
-                        ...form,
-                        inventory: form.inventory.map((x: any, i: number) =>
-                          i === index ? { ...x, answer: e.target.value } : x,
+                      setFormulario({
+                        ...formulario,
+                        inventory: formulario.inventory.map(
+                          (x: any, i: number) =>
+                            i === indice ? { ...x, answer: e.target.value } : x,
                         ),
                       })
                     }
@@ -1871,16 +1932,17 @@ function Services() {
                     <option value="NA">No aplica</option>
                   </select>
                   <input
-                    aria-label={"Observación " + item.name}
+                    aria-label={"Observación " + elemento.name}
                     placeholder="Observaciones"
-                    value={item.observation}
+                    value={elemento.observation}
                     onChange={(e) =>
-                      setForm({
-                        ...form,
-                        inventory: form.inventory.map((x: any, i: number) =>
-                          i === index
-                            ? { ...x, observation: e.target.value }
-                            : x,
+                      setFormulario({
+                        ...formulario,
+                        inventory: formulario.inventory.map(
+                          (x: any, i: number) =>
+                            i === indice
+                              ? { ...x, observation: e.target.value }
+                              : x,
                         ),
                       })
                     }
@@ -1889,48 +1951,52 @@ function Services() {
               ))}
             </div>
             <h2 className="wide">04 / Autorización</h2>
-            <Field label="Persona que autoriza">
+            <Campo etiqueta="Persona que autoriza">
               <input
                 required
-                value={form.authorizedBy}
+                value={formulario.authorizedBy}
                 onChange={(e) =>
-                  setForm({ ...form, authorizedBy: e.target.value })
+                  setFormulario({ ...formulario, authorizedBy: e.target.value })
                 }
               />
-            </Field>
-            <Field label="Alcance autorizado / evidencia">
+            </Campo>
+            <Campo etiqueta="Alcance autorizado / evidencia">
               <textarea
                 required
-                value={form.authorization}
+                value={formulario.authorization}
                 onChange={(e) =>
-                  setForm({ ...form, authorization: e.target.value })
+                  setFormulario({
+                    ...formulario,
+                    authorization: e.target.value,
+                  })
                 }
               />
-            </Field>
+            </Campo>
             <div className="form-end">
               <p>
                 Se conserva un snapshot de estos datos al confirmar. El borrador
                 queda en esta pestaña hasta crear el servicio.
               </p>
-              <button className="btn primary" disabled={busy}>
-                {busy ? "Creando…" : "Confirmar recepción"} <Check size={17} />
+              <button className="btn primary" disabled={ocupado}>
+                {ocupado ? "Creando…" : "Confirmar recepción"}{" "}
+                <Check size={17} />
               </button>
             </div>
           </form>
         </>
-      ) : segment && data?.snapshot ? (
+      ) : segmento && datos?.snapshot ? (
         <>
-          <Link to="/app/services" className="text-link">
+          <Enlace destino="/app/services" className="text-link">
             <ArrowLeft size={16} /> Todos los expedientes
-          </Link>
+          </Enlace>
           <div className="panel">
             <div className="panel-head">
               <h2>
-                <span className="plate">{data.snapshot.plate}</span>{" "}
-                {data.snapshot.customer}
+                <span className="plate">{datos.snapshot.plate}</span>{" "}
+                {datos.snapshot.customer}
               </h2>
               <div className="action-row">
-                <Badge value={data.status} />
+                <Insignia valor={datos.status} />
                 <button
                   className="btn secondary"
                   onClick={() => window.print()}
@@ -1942,81 +2008,83 @@ function Services() {
             <div className="service-summary">
               <p>
                 <b>Vehículo</b>
-                {data.snapshot.brand} {data.snapshot.model} ·{" "}
-                {data.snapshot.mileage} km
+                {datos.snapshot.brand} {datos.snapshot.model} ·{" "}
+                {datos.snapshot.mileage} km
               </p>
               <p>
                 <b>Contacto</b>
-                {data.snapshot.phone} {data.snapshot.email}
+                {datos.snapshot.phone} {datos.snapshot.email}
               </p>
               <p>
                 <b>Atención</b>
-                {data.snapshot.kind} · {data.snapshot.interval}
+                {datos.snapshot.kind} · {datos.snapshot.interval}
               </p>
               <p>
                 <b>Ingreso</b>
-                {date(data.created_at)}
+                {fecha(datos.created_at)}
               </p>
             </div>
             <p>
-              <b>Solicitud:</b> {data.snapshot.request}
+              <b>Solicitud:</b> {datos.snapshot.request}
             </p>
             <p>
-              <b>Autoriza:</b> {data.snapshot.authorizedBy} ·{" "}
-              {data.snapshot.authorization}
+              <b>Autoriza:</b> {datos.snapshot.authorizedBy} ·{" "}
+              {datos.snapshot.authorization}
             </p>
           </div>
-          {work && !["DELIVERED", "CANCELLED"].includes(data.status) && (
-            <form className="panel form-grid" onSubmit={save}>
+          {trabajo && !["DELIVERED", "CANCELLED"].includes(datos.status) && (
+            <form className="panel form-grid" onSubmit={guardar}>
               <h2 className="wide">Trabajo y verificación</h2>
-              <Field label="Estado">
+              <Campo etiqueta="Estado">
                 <select
-                  value={work.status}
-                  onChange={(e) => setWork({ ...work, status: e.target.value })}
+                  value={trabajo.status}
+                  onChange={(e) =>
+                    setTrabajo({ ...trabajo, status: e.target.value })
+                  }
                 >
                   {[
-                    data.status,
-                    ...(serviceTransitions[data.status] || []),
+                    datos.status,
+                    ...(serviceTransitions[datos.status] || []),
                   ].map((s) => (
                     <option key={s} value={s}>
-                      {labels[s]}
+                      {etiquetas[s]}
                     </option>
                   ))}
                 </select>
-              </Field>
-              <Field label="Trabajo / evaluación de correctivos / autorización adicional">
+              </Campo>
+              <Campo etiqueta="Trabajo / evaluación de correctivos / autorización adicional">
                 <textarea
-                  value={work.workNotes}
+                  value={trabajo.workNotes}
                   onChange={(e) =>
-                    setWork({ ...work, workNotes: e.target.value })
+                    setTrabajo({ ...trabajo, workNotes: e.target.value })
                   }
                 />
-              </Field>
-              <Field label="Verificación técnica">
+              </Campo>
+              <Campo etiqueta="Verificación técnica">
                 <textarea
-                  value={work.verification}
+                  value={trabajo.verification}
                   onChange={(e) =>
-                    setWork({ ...work, verification: e.target.value })
+                    setTrabajo({ ...trabajo, verification: e.target.value })
                   }
                 />
-              </Field>
-              <Field label="Condiciones de entrega / conformidad / pendientes">
+              </Campo>
+              <Campo etiqueta="Condiciones de entrega / conformidad / pendientes">
                 <textarea
-                  value={work.deliveryNotes}
+                  value={trabajo.deliveryNotes}
                   onChange={(e) =>
-                    setWork({ ...work, deliveryNotes: e.target.value })
+                    setTrabajo({ ...trabajo, deliveryNotes: e.target.value })
                   }
                 />
-              </Field>
-              <Field label="Persona que retira">
+              </Campo>
+              <Campo etiqueta="Persona que retira">
                 <input
-                  value={work.deliveredTo}
+                  value={trabajo.deliveredTo}
                   onChange={(e) =>
-                    setWork({ ...work, deliveredTo: e.target.value })
+                    setTrabajo({ ...trabajo, deliveredTo: e.target.value })
                   }
                 />
-              </Field>
-              <button className="btn primary" disabled={busy}>
+              </Campo>
+              <button className="btn primary" disabled={ocupado}>
                 <Save size={17} /> Guardar avance
               </button>
             </form>
@@ -2026,11 +2094,11 @@ function Services() {
               <h2>Materiales del servicio</h2>
               <small>Reservas compartidas con la tienda</small>
             </div>
-            {user!.role !== "TECHNICIAN" &&
-              !["DELIVERED", "CANCELLED"].includes(data.status) && (
+            {usuario!.role !== "TECHNICIAN" &&
+              !["DELIVERED", "CANCELLED"].includes(datos.status) && (
                 <>
                   <form className="form-grid" onSubmit={material}>
-                    <Field label="Repuesto">
+                    <Campo etiqueta="Repuesto">
                       <select name="productId" required>
                         {products
                           ?.filter((p) => p.active)
@@ -2040,8 +2108,8 @@ function Services() {
                             </option>
                           ))}
                       </select>
-                    </Field>
-                    <Field label="Cantidad autorizada">
+                    </Campo>
+                    <Campo etiqueta="Cantidad autorizada">
                       <input
                         name="quantity"
                         required
@@ -2049,23 +2117,23 @@ function Services() {
                         min="0.001"
                         step="0.001"
                       />
-                    </Field>
-                    <button className="btn secondary" disabled={busy}>
+                    </Campo>
+                    <button className="btn secondary" disabled={ocupado}>
                       Reservar material
                     </button>
                   </form>
                   <div className="action-row">
                     <button
                       className="btn primary"
-                      disabled={busy}
-                      onClick={() => materialsAction("CONSUME")}
+                      disabled={ocupado}
+                      onClick={() => accionMateriales("CONSUME")}
                     >
                       Consumir reservas
                     </button>
                     <button
                       className="btn secondary"
-                      disabled={busy}
-                      onClick={() => materialsAction("RELEASE")}
+                      disabled={ocupado}
+                      onClick={() => accionMateriales("RELEASE")}
                     >
                       Liberar reservas
                     </button>
@@ -2081,26 +2149,29 @@ function Services() {
                 </tr>
               </thead>
               <tbody>
-                {data.materials.map((m: any) => (
+                {datos.materials.map((m: any) => (
                   <tr key={m.id}>
                     <td>{m.name}</td>
                     <td>
                       {fromMilli(m.quantity_milli)} {m.unit}
                     </td>
                     <td>
-                      <Badge value={m.status} />
+                      <Insignia valor={m.status} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </section>
-          <ServiceExtras service={data} refresh={() => setRev(rev + 1)} />
-          <PrintChecklist service={data} />
+          <ExtrasServicio
+            servicio={datos}
+            recargar={() => setRevision(revision + 1)}
+          />
+          <ImprimirChecklist servicio={datos} />
         </>
       ) : (
         <section className="panel">
-          {data?.length ? (
+          {datos?.length ? (
             <table>
               <thead>
                 <tr>
@@ -2111,15 +2182,15 @@ function Services() {
                 </tr>
               </thead>
               <tbody>
-                {data.map((s: any) => (
+                {datos.map((s: any) => (
                   <tr
                     key={s.id}
                     className="clickable"
-                    onClick={() => navigate("/app/services/" + s.id)}
+                    onClick={() => navegar("/app/services/" + s.id)}
                   >
                     <td>
                       <b>
-                        {s.order_prefix || settings.orderPrefix}-
+                        {s.order_prefix || configuracion.orderPrefix}-
                         {String(s.id).padStart(6, "0")}
                       </b>
                       <small>{s.customer}</small>
@@ -2129,16 +2200,16 @@ function Services() {
                     </td>
                     <td>{s.kind}</td>
                     <td>
-                      <Badge value={s.status} />
+                      <Insignia valor={s.status} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           ) : (
-            <Empty
-              title="Todo comienza con una recepción"
-              description="Crea el primer checklist para conectar los datos del vehículo con los trabajos y materiales."
+            <Vacio
+              titulo="Todo comienza con una recepción"
+              descripcion="Crea el primer checklist para conectar los datos del vehículo con los trabajos y materiales."
             />
           )}
         </section>
@@ -2146,8 +2217,8 @@ function Services() {
     </>
   );
 }
-function PrintChecklist({ service: s }: { service: any }) {
-  const { settings } = useApp();
+function ImprimirChecklist({ servicio: s }: { servicio: any }) {
+  const { configuracion } = useAplicacion();
   const v = s.snapshot,
     w = s.workshop;
   return (
@@ -2163,7 +2234,7 @@ function PrintChecklist({ service: s }: { service: any }) {
         <div>
           <b>CHECKLIST / ORDEN DE SERVICIO</b>
           <p>
-            {w.orderPrefix || settings.orderPrefix}-
+            {w.orderPrefix || configuracion.orderPrefix}-
             {String(s.id).padStart(6, "0")} · {v.plate}
           </p>
         </div>
@@ -2184,7 +2255,7 @@ function PrintChecklist({ service: s }: { service: any }) {
           <b>Odómetro:</b> {v.mileage} km · Combustible {v.fuel}
         </div>
         <div>
-          <b>Recepción:</b> {date(s.created_at)}
+          <b>Recepción:</b> {fecha(s.created_at)}
           <br />
           <b>Atención:</b> {v.kind} / {v.interval}
           <br />
@@ -2233,7 +2304,7 @@ function PrintChecklist({ service: s }: { service: any }) {
               <td>
                 {fromMilli(m.quantity_milli)} {m.unit}
               </td>
-              <td>{labels[m.status]}</td>
+              <td>{etiquetas[m.status]}</td>
             </tr>
           ))}
         </tbody>
@@ -2249,8 +2320,8 @@ function PrintChecklist({ service: s }: { service: any }) {
         <span>Firma de entrega: __________________</span>
       </footer>
       <small>
-        Estado: {labels[s.status]} ·{" "}
-        {s.delivered_at ? date(s.delivered_at) : "Sin entrega registrada"}. Si
+        Estado: {etiquetas[s.status]} ·{" "}
+        {s.delivered_at ? fecha(s.delivered_at) : "Sin entrega registrada"}. Si
         el contenido excede una página, conservar todas las páginas con esta
         referencia.
       </small>

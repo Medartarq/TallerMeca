@@ -1,45 +1,55 @@
 import { useState } from "react";
 import { Upload, Printer } from "lucide-react";
 import { fromMilli } from "@taller/shared";
-import { api, send, useData, useApp, Field, Alert, date, money } from "./lib";
-export function ImageUpload({
-  onUploaded,
+import {
+  api,
+  enviar,
+  useDatos,
+  useAplicacion,
+  Campo,
+  Aviso,
+  fecha,
+  dinero,
+} from "./lib";
+export function SubirImagen({
+  alSubir: onUploaded,
   serviceId,
 }: {
-  onUploaded: (url: string) => void;
+  alSubir: (url: string) => void;
   serviceId?: number;
 }) {
-  const [busy, setBusy] = useState(false),
-    [message, setMessage] = useState("");
-  async function upload(file: File) {
-    setBusy(true);
-    setMessage("");
+  const [ocupado, setOcupado] = useState(false),
+    [mensaje, setMensaje] = useState("");
+  async function subir(archivo: File) {
+    setOcupado(true);
+    setMensaje("");
     try {
-      if (file.size > 5 * 1024 * 1024) throw new Error("Imagen de hasta 5 MB");
-      const content = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1]);
-        reader.onerror = () => reject(new Error("No se pudo leer el archivo"));
-        reader.readAsDataURL(file);
+      if (archivo.size > 5 * 1024 * 1024)
+        throw new Error("Imagen de hasta 5 MB");
+      const contenido = await new Promise<string>((resolve, reject) => {
+        const lector = new FileReader();
+        lector.onload = () => resolve(String(lector.result).split(",")[1]);
+        lector.onerror = () => reject(new Error("No se pudo leer el archivo"));
+        lector.readAsDataURL(archivo);
       });
-      const result = await send("/attachments", {
-        name: file.name,
-        content,
+      const resultado = await enviar("/attachments", {
+        name: archivo.name,
+        content: contenido,
         public: !serviceId,
         ...(serviceId ? { serviceId } : {}),
       });
-      onUploaded(result.url);
-      setMessage("Imagen guardada.");
+      onUploaded(resultado.url);
+      setMensaje("Imagen guardada.");
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
     <div className="wide">
-      <Field
-        label={
+      <Campo
+        etiqueta={
           serviceId
             ? "Adjuntar evidencia privada (PNG/JPEG)"
             : "Subir imagen pública (PNG/JPEG)"
@@ -48,40 +58,43 @@ export function ImageUpload({
         <input
           type="file"
           accept="image/png,image/jpeg"
-          disabled={busy}
+          disabled={ocupado}
           onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void upload(file);
+            const archivo = e.target.files?.[0];
+            if (archivo) void subir(archivo);
           }}
         />
-      </Field>
-      {busy && <small>Subiendo…</small>}
-      <Alert message={message} />
+      </Campo>
+      {ocupado && <small>Subiendo…</small>}
+      <Aviso mensaje={mensaje} />
     </div>
   );
 }
-export function SaleExtras({
-  order,
-  refresh,
+export function ExtrasVenta({
+  pedido,
+  recargar,
 }: {
-  order: any;
-  refresh: () => void;
+  pedido: any;
+  recargar: () => void;
 }) {
-  const { user } = useApp();
-  const [rev, setRev] = useState(0),
-    [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
-  const { data } = useData<any>("/sales/" + order.id + "/returns", rev);
-  const { data: warehouses } = useData<any[]>("/warehouses");
-  async function submit(e: React.FormEvent<HTMLFormElement>, kind: string) {
+  const { usuario } = useAplicacion();
+  const [revision, setRevision] = useState(0),
+    [mensaje, setMensaje] = useState(""),
+    [ocupado, setOcupado] = useState(false);
+  const { datos } = useDatos<any>("/sales/" + pedido.id + "/returns", revision);
+  const { datos: almacenes } = useDatos<any[]>("/warehouses");
+  async function enviarFormulario(
+    e: React.FormEvent<HTMLFormElement>,
+    tipo: string,
+  ) {
     e.preventDefault();
-    setBusy(true);
-    setMessage("");
+    setOcupado(true);
+    setMensaje("");
     const f = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      await send(
-        "/sales/" + order.id + "/" + kind,
-        kind === "returns"
+      await enviar(
+        "/sales/" + pedido.id + "/" + tipo,
+        tipo === "returns"
           ? {
               ...f,
               lineId: Number(f.lineId),
@@ -92,36 +105,36 @@ export function SaleExtras({
         "POST",
         crypto.randomUUID(),
       );
-      setMessage(
+      setMensaje(
         "Operación registrada. Reembolso y stock se registran de forma independiente.",
       );
-      setRev(rev + 1);
-      refresh();
+      setRevision(revision + 1);
+      recargar();
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
     <>
-      <Alert message={message} />
-      {order.status === "DELIVERED" && (
+      <Aviso mensaje={mensaje} />
+      {pedido.status === "DELIVERED" && (
         <form
           className="panel form-grid"
-          onSubmit={(e) => submit(e, "returns")}
+          onSubmit={(e) => enviarFormulario(e, "returns")}
         >
           <h2 className="wide">Devolución inspeccionada</h2>
-          <Field label="Línea vendida">
+          <Campo etiqueta="Línea vendida">
             <select name="lineId" required>
-              {order.lines.map((l: any) => (
+              {pedido.lines.map((l: any) => (
                 <option value={l.id} key={l.id}>
                   #{l.id} · {l.name} ({fromMilli(l.quantity_milli)})
                 </option>
               ))}
             </select>
-          </Field>
-          <Field label="Cantidad">
+          </Campo>
+          <Campo etiqueta="Cantidad">
             <input
               name="quantity"
               type="number"
@@ -129,39 +142,39 @@ export function SaleExtras({
               step="0.001"
               required
             />
-          </Field>
-          <Field label="Almacén de recepción">
+          </Campo>
+          <Campo etiqueta="Almacén de recepción">
             <select name="warehouseId" required>
-              {warehouses?.map((w) => (
+              {almacenes?.map((w) => (
                 <option value={w.id} key={w.id}>
                   {w.name}
                 </option>
               ))}
             </select>
-          </Field>
-          <Field label="Motivo y resultado de inspección">
+          </Campo>
+          <Campo etiqueta="Motivo y resultado de inspección">
             <input name="reason" required minLength={5} />
-          </Field>
+          </Campo>
           <label className="text-link">
             <input type="checkbox" name="restock" /> Reintegrar al stock
             vendible
           </label>
-          <button disabled={busy} className="btn secondary">
+          <button disabled={ocupado} className="btn secondary">
             Registrar devolución
           </button>
         </form>
       )}
-      {user?.role === "ADMIN" && order.payment_cents > 0 && (
+      {usuario?.role === "ADMIN" && pedido.payment_cents > 0 && (
         <form
           className="panel form-grid"
-          onSubmit={(e) => submit(e, "refunds")}
+          onSubmit={(e) => enviarFormulario(e, "refunds")}
         >
           <h2 className="wide">Registrar reembolso manual</h2>
           <p className="wide">
             Registra aquí solo un reembolso ya realizado. Esta acción no
             transfiere dinero ni devuelve stock.
           </p>
-          <Field label="Importe">
+          <Campo etiqueta="Importe">
             <input
               name="amount"
               type="number"
@@ -169,29 +182,29 @@ export function SaleExtras({
               step="0.01"
               required
             />
-          </Field>
-          <Field label="Referencia del reembolso">
+          </Campo>
+          <Campo etiqueta="Referencia del reembolso">
             <input name="reference" required minLength={3} />
-          </Field>
-          <button className="btn secondary" disabled={busy}>
+          </Campo>
+          <button className="btn secondary" disabled={ocupado}>
             Registrar reembolso
           </button>
         </form>
       )}
-      {(data?.returns.length > 0 || data?.refunds.length > 0) && (
+      {(datos?.returns.length > 0 || datos?.refunds.length > 0) && (
         <section className="panel">
           <h2>Devoluciones y reembolsos</h2>
-          {data.returns.map((x: any) => (
+          {datos.returns.map((x: any) => (
             <p key={"r" + x.id}>
               {x.name}: {fromMilli(x.quantity_milli)} ·{" "}
               {x.restock ? "Reintegrado al stock" : "Sin reintegrar"} ·{" "}
               {x.reason}
             </p>
           ))}
-          {data.refunds.map((x: any) => (
+          {datos.refunds.map((x: any) => (
             <p key={"f" + x.id}>
-              {date(x.created_at)} · Reembolso{" "}
-              {money(x.amount_cents, order.currency)} · {x.reference}
+              {fecha(x.created_at)} · Reembolso{" "}
+              {dinero(x.amount_cents, pedido.currency)} · {x.reference}
             </p>
           ))}
         </section>
@@ -199,7 +212,7 @@ export function SaleExtras({
     </>
   );
 }
-const systemNames = [
+const nombresSistema = [
   "Dirección",
   "Frenos",
   "Suspensión",
@@ -208,83 +221,83 @@ const systemNames = [
   "Sistema eléctrico",
   "Carrocería y cabina",
 ];
-export function ServiceExtras({
-  service,
-  refresh,
+export function ExtrasServicio({
+  servicio,
+  recargar,
 }: {
-  service: any;
-  refresh: () => void;
+  servicio: any;
+  recargar: () => void;
 }) {
-  const { user } = useApp();
-  const [rev, setRev] = useState(0),
-    [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false),
-    [selected, setSelected] = useState<any>(null);
-  const { data: files } = useData<any[]>(
-    "/attachments?serviceId=" + service.id,
-    rev,
+  const { usuario } = useAplicacion();
+  const [revision, setRevision] = useState(0),
+    [mensaje, setMensaje] = useState(""),
+    [ocupado, setOcupado] = useState(false),
+    [seleccionado, setSeleccionado] = useState<any>(null);
+  const { datos: archivos } = useDatos<any[]>(
+    "/attachments?serviceId=" + servicio.id,
+    revision,
   );
-  const { data: sold } = useData<any[]>(
-    "/services/" + service.id + "/sold-materials",
-    rev,
+  const { datos: vendidos } = useDatos<any[]>(
+    "/services/" + servicio.id + "/sold-materials",
+    revision,
   );
-  const { data: certificates } = useData<any[]>(
-    "/services/" + service.id + "/certificates",
-    rev,
+  const { datos: certificados } = useDatos<any[]>(
+    "/services/" + servicio.id + "/certificates",
+    revision,
   );
-  const [systems, setSystems] = useState(
-    systemNames.map((name) => ({
-      name,
+  const [sistemas, setSistemas] = useState(
+    nombresSistema.map((nombre) => ({
+      name: nombre,
       result: "NO_INSPECCIONADO",
       observation: "",
     })),
   );
-  async function link(e: React.FormEvent<HTMLFormElement>) {
+  async function vincular(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setBusy(true);
+    setOcupado(true);
     try {
       const f = Object.fromEntries(new FormData(e.currentTarget));
-      await send("/services/" + service.id + "/sold-materials", {
+      await enviar("/services/" + servicio.id + "/sold-materials", {
         salesLineId: Number(f.salesLineId),
         quantity: f.quantity,
       });
-      setRev(rev + 1);
-      refresh();
+      setRevision(revision + 1);
+      recargar();
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
-  async function issue(e: React.FormEvent<HTMLFormElement>) {
+  async function emitir(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setBusy(true);
-    setMessage("");
+    setOcupado(true);
+    setMensaje("");
     try {
       const f = Object.fromEntries(new FormData(e.currentTarget));
-      await send("/services/" + service.id + "/certificates", {
+      await enviar("/services/" + servicio.id + "/certificates", {
         ...f,
-        systems,
+        systems: sistemas,
       });
-      setRev(rev + 1);
-      setMessage("Certificado emitido y conservado con sus datos históricos.");
+      setRevision(revision + 1);
+      setMensaje("Certificado emitido y conservado con sus datos históricos.");
     } catch (e) {
-      setMessage((e as Error).message);
+      setMensaje((e as Error).message);
     } finally {
-      setBusy(false);
+      setOcupado(false);
     }
   }
   return (
     <>
-      <Alert message={message} />
+      <Aviso mensaje={mensaje} />
       <section className="panel">
         <h2>Evidencias del expediente</h2>
-        <ImageUpload
-          serviceId={service.id}
-          onUploaded={() => setRev(rev + 1)}
+        <SubirImagen
+          serviceId={servicio.id}
+          alSubir={() => setRevision(revision + 1)}
         />
         <div className="evidence-grid">
-          {files?.map((f) => (
+          {archivos?.map((f) => (
             <a
               href={"/api/v1/attachments/" + f.id}
               target="_blank"
@@ -297,18 +310,18 @@ export function ServiceExtras({
           ))}
         </div>
       </section>
-      {user?.role !== "TECHNICIAN" &&
-        !["DELIVERED", "CANCELLED"].includes(service.status) && (
-          <form className="panel form-grid" onSubmit={link}>
+      {usuario?.role !== "TECHNICIAN" &&
+        !["DELIVERED", "CANCELLED"].includes(servicio.status) && (
+          <form className="panel form-grid" onSubmit={vincular}>
             <h2 className="wide">Instalar una pieza ya vendida</h2>
             <p className="wide">
               Usa el ID de línea visible en el detalle del pedido entregado. La
               vinculación no descuenta stock nuevamente.
             </p>
-            <Field label="ID de línea de venta">
+            <Campo etiqueta="ID de línea de venta">
               <input name="salesLineId" type="number" min="1" required />
-            </Field>
-            <Field label="Cantidad a instalar">
+            </Campo>
+            <Campo etiqueta="Cantidad a instalar">
               <input
                 name="quantity"
                 type="number"
@@ -316,16 +329,16 @@ export function ServiceExtras({
                 step="0.001"
                 required
               />
-            </Field>
-            <button className="btn secondary" disabled={busy}>
+            </Campo>
+            <button className="btn secondary" disabled={ocupado}>
               Vincular pieza vendida
             </button>
           </form>
         )}
-      {!!sold?.length && (
+      {!!vendidos?.length && (
         <section className="panel">
           <h2>Piezas vendidas vinculadas (sin otra salida)</h2>
-          {sold.map((x) => (
+          {vendidos.map((x) => (
             <p key={x.id}>
               {x.sale_prefix || "PV"}-{x.order_id} · {x.sku} {x.name} ·{" "}
               {fromMilli(x.quantity_milli)} {x.unit}
@@ -333,25 +346,25 @@ export function ServiceExtras({
           ))}
         </section>
       )}
-      {["READY", "DELIVERED"].includes(service.status) &&
-        user?.role !== "TECHNICIAN" && (
-          <form className="panel form-grid" onSubmit={issue}>
+      {["READY", "DELIVERED"].includes(servicio.status) &&
+        usuario?.role !== "TECHNICIAN" && (
+          <form className="panel form-grid" onSubmit={emitir}>
             <h2 className="wide">Emitir certificado de operatividad</h2>
             <p className="wide">
               Requiere revisión conforme de todos los sistemas. No se emite
               automáticamente por completar el inventario.
             </p>
             <div className="wide inventory-checks">
-              {systems.map((s, index) => (
+              {sistemas.map((s, indice) => (
                 <div key={s.name}>
                   <b>{s.name}</b>
                   <select
                     aria-label={"Inspección " + s.name}
                     value={s.result}
                     onChange={(e) =>
-                      setSystems((old) =>
-                        old.map((x, i) =>
-                          i === index ? { ...x, result: e.target.value } : x,
+                      setSistemas((anteriores) =>
+                        anteriores.map((x, i) =>
+                          i === indice ? { ...x, result: e.target.value } : x,
                         ),
                       )
                     }
@@ -365,9 +378,9 @@ export function ServiceExtras({
                     placeholder="Observaciones"
                     value={s.observation}
                     onChange={(e) =>
-                      setSystems((old) =>
-                        old.map((x, i) =>
-                          i === index
+                      setSistemas((anteriores) =>
+                        anteriores.map((x, i) =>
+                          i === indice
                             ? { ...x, observation: e.target.value }
                             : x,
                         ),
@@ -377,49 +390,52 @@ export function ServiceExtras({
                 </div>
               ))}
             </div>
-            <Field label="Conclusión técnica">
+            <Campo etiqueta="Conclusión técnica">
               <textarea name="conclusion" required minLength={5} />
-            </Field>
-            <Field label="Condiciones aplicables">
+            </Campo>
+            <Campo etiqueta="Condiciones aplicables">
               <textarea name="conditions" />
-            </Field>
-            <Field label="Responsable técnico">
+            </Campo>
+            <Campo etiqueta="Responsable técnico">
               <input name="responsible" required minLength={2} />
-            </Field>
-            <button className="btn primary" disabled={busy}>
+            </Campo>
+            <button className="btn primary" disabled={ocupado}>
               Emitir certificado
             </button>
           </form>
         )}
-      {!!certificates?.length && (
+      {!!certificados?.length && (
         <section className="panel">
           <h2>Certificados emitidos</h2>
-          {certificates.map((c) => (
+          {certificados.map((c) => (
             <p key={c.id}>
-              CM-{String(c.id).padStart(6, "0")} · {date(c.created_at)}{" "}
-              <button className="text-link" onClick={() => setSelected(c)}>
+              CM-{String(c.id).padStart(6, "0")} · {fecha(c.created_at)}{" "}
+              <button className="text-link" onClick={() => setSeleccionado(c)}>
                 Preparar impresión
               </button>
             </p>
           ))}
-          {selected && (
+          {seleccionado && (
             <div className="action-row">
               <button className="btn secondary" onClick={() => window.print()}>
-                <Printer size={16} /> Imprimir CM-{selected.id}
+                <Printer size={16} /> Imprimir CM-{seleccionado.id}
               </button>
-              <button className="text-link" onClick={() => setSelected(null)}>
+              <button
+                className="text-link"
+                onClick={() => setSeleccionado(null)}
+              >
                 Volver a imprimir checklist
               </button>
             </div>
           )}
         </section>
       )}
-      {selected && <CertificateDocument record={selected} />}
+      {seleccionado && <DocumentoCertificado registro={seleccionado} />}
     </>
   );
 }
-function CertificateDocument({ record }: { record: any }) {
-  const s = record.snapshot,
+function DocumentoCertificado({ registro }: { registro: any }) {
+  const s = registro.snapshot,
     w = s.workshop,
     v = s.vehicle;
   return (
@@ -433,7 +449,7 @@ function CertificateDocument({ record }: { record: any }) {
       </header>
       <h2>CERTIFICADO DE MANTENIMIENTO Y OPERATIVIDAD</h2>
       <p>
-        CM-{String(record.id).padStart(6, "0")} · {date(s.issuedAt)}
+        CM-{String(registro.id).padStart(6, "0")} · {fecha(s.issuedAt)}
       </p>
       <p>
         Cliente: <b>{v.customer}</b> · Placa: <b>{v.plate}</b>
