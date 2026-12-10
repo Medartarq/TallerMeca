@@ -1,6 +1,6 @@
 # Estado de implementación
 
-9 de diciembre de 2026 · Primera versión funcional local.
+Actualizado el 10 de diciembre de 2026 · Versión funcional local.
 
 ## Implementado
 
@@ -20,6 +20,7 @@
 | Datos maestros  | Consulta/corrección de clientes y vehículos sin reescribir snapshots históricos.                                                    |
 | Piezas vendidas | Vinculación de línea de venta entregada al servicio sin segunda salida de stock.                                                    |
 | Documentos      | Impresión CSS A4 del checklist y certificados emitidos tras conformidad explícita; prefijos de servicio/venta y snapshots de datos. |
+| Rendimiento     | Escena 3D con carga diferida y módulo reducido; el chunk de Three.js queda por debajo del umbral de advertencia de Vite.            |
 | Evidencias      | PNG/JPEG hasta 5 MB, validación de firma de archivo, medios públicos y evidencias privadas diferenciados.                           |
 | Operación       | Auditoría, panel de indicadores, job idempotente de vencimientos/sesiones y retención de auditoría y claves idempotentes.           |
 
@@ -28,6 +29,16 @@
 Build de producción aprobado para contratos, backend y frontend. **19 pruebas aprobadas, 0 fallidas y 0 omitidas**, incluidas integración y concurrencia sobre MariaDB 11.8.9. Las pruebas crean una base temporal aislada, aplican las cuatro migraciones y verifican acceso, publicación, precio, stock concurrente, checkout idempotente, pago/entrega, taller completo, devoluciones, piezas vendidas, certificado, roles, edición de almacenes, prefijos históricos, transferencias, vencimientos, imágenes e ingresos con proveedor. La auditoría de dependencias de producción reportó **0 vulnerabilidades conocidas** en la consulta realizada.
 
 Se revisaron en navegador la página de Inicio, navegación al catálogo, acceso, dashboard autenticado, editor de productos y configuración. Esto no constituye una prueba exhaustiva de todos los tamaños de pantalla ni de cada formulario.
+
+## Avances recientes
+
+| Fecha       | Cambio                                                                                                                                                                                                                                                                                     | Commit    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| 10 dic 2026 | Escena 3D con módulo de Three.js reducido (chunk de 490 kB), CRUD completo de almacenes con activación/desactivación y auditoría, bloqueo de movimientos en almacenes inactivos, prefijo de venta configurable y prefijos históricos en pedidos, piezas vendidas y documentos.             | `37f0ccb` |
+| 9 dic 2026  | Reservas de materiales del taller con vencimiento propio, consumo sin reservas activas con error explícito, retención de auditoría y claves idempotentes, activación/desactivación de usuarios y fallback global de errores de renderizado.                                                | `21ca899` |
+| 9 dic 2026  | Carrito con cantidades en milésimas enteras, inventario de recepción robusto, dashboard sin importes para técnicos, verificación de salud con consulta real, debounce del catálogo, `format:check`, `TRUST_PROXY`, DTO público sin datos internos y ajustes de personal por ruta separada. | `f04baa6` |
+
+Cada avance se verificó con build de producción, pruebas de integración sobre MariaDB y Prettier. El árbol de trabajo quedó limpio y sincronizado con `origin/main`.
 
 ## Límites actuales
 

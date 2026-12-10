@@ -42,7 +42,7 @@ Programar `node server/dist/maintenance.js` con el directorio de trabajo y entor
 1. Backup antes de migrar y ejecución en staging con base independiente.
 2. Build, migración y arranque con las variables correctas.
 3. Crear administrador en `/acceso`, retirar bootstrap y reiniciar.
-4. Personalizar negocio, inventario de recepción, productos y almacenes.
+4. Personalizar negocio, inventario de recepción, productos, almacenes y prefijos de documentos.
 5. Probar recepción/trabajo/entrega y catálogo/pedido/pago/retiro en staging.
 6. Verificar permisos, cookies HTTPS, origen, adjuntos privados y persistencia tras redeploy.
 7. Programar mantenimiento y copias consistentes de MariaDB + UPLOAD_DIR; probar restauración en otra instalación.
