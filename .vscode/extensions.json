@@ -1,0 +1,7 @@
+{
+  "recommendations": [
+    "ms-edgedevtools.vscode-edge-devtools",
+    "humao.rest-client",
+    "esbenp.prettier-vscode"
+  ]
+}

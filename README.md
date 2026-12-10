@@ -28,6 +28,12 @@ npm start
 
 Para desarrollar con recarga, usar `npm run dev` en lugar de `npm start`: API en 3000 y Vite en 5173. No ejecutar ambos servidores API simultáneamente.
 
+## Vista previa desde VS Code
+
+La tarea **Abrir entorno de desarrollo** (`Ctrl+Shift+B`) inicia API y Vite. Después se puede abrir `http://localhost:5173` en el navegador o dentro del editor con el comando **Simple Browser: Show** (`Ctrl+Shift+P`). La tarea **Compilar y servir producción** genera el build y sirve la aplicación en `http://localhost:3000`.
+
+La extensión **Live Preview** sirve para HTML estático, pero no sustituye a Vite en esta aplicación: el catálogo y el panel necesitan la API, el proxy de desarrollo y las rutas de la SPA. Para inspeccionar estilos y depurar el navegador se recomienda **Microsoft Edge Tools for VS Code**.
+
 Para una instalación nueva, copiar `.env.example`, configurar una base nueva y `BOOTSTRAP_TOKEN` aleatorio de al menos 32 caracteres. Después de compilar y migrar, crear el administrador en `/acceso` y retirar el token. El inicializador `scripts/init-local-admin.mjs` es una alternativa exclusiva para desarrollo local y guarda el acceso en `.env`.
 
 ## Primer recorrido
