@@ -8,61 +8,67 @@ import {
   toCents,
   lineTotal,
 } from "@taller/shared";
-import { database, transaction, audit } from "./db.js";
-import { allow, id, fail, hashToken } from "./security.js";
-import { changeStock, validatePrecision } from "./inventory.js";
+import { baseDatos, transaccion, auditoria } from "./db.js";
+import { permitir, identificador, fallar, hashToken } from "./security.js";
+import { cambiarStock, validarPrecision } from "./inventory.js";
 export const purchasing = Router();
-const supplierSchema = z.object({
+const esquemaProveedor = z.object({
   name: text(160).min(2),
   taxId: text(40),
   phone: text(40),
   email: text(150),
   active: z.boolean(),
 });
-purchasing.get("/suppliers", allow("ADMIN", "ADVISOR"), async (_q, r) =>
+purchasing.get("/suppliers", permitir("ADMIN", "ADVISOR"), async (_q, r) =>
   r.json(
-    await database().query(
+    await baseDatos().query(
       "SELECT id,name,tax_id AS taxId,phone,email,active FROM suppliers ORDER BY name",
     ),
   ),
 );
-purchasing.post("/suppliers", allow("ADMIN"), async (q, r) => {
-  const v = supplierSchema.parse(q.body);
-  const supplierId = await transaction(async (c) => {
-    const result = await c.query(
+purchasing.post("/suppliers", permitir("ADMIN"), async (q, r) => {
+  const v = esquemaProveedor.parse(q.body);
+  const idProveedor = await transaccion(async (c) => {
+    const resultado = await c.query(
       "INSERT INTO suppliers(name,tax_id,phone,email,active) VALUES(?,?,?,?,?)",
       [v.name, v.taxId, v.phone, v.email, v.active],
     );
-    await audit(c, q.user!.id, "SUPPLIER_CREATED", "supplier", result.insertId);
-    return result.insertId;
-  });
-  r.status(201).json({ id: supplierId });
-});
-purchasing.put("/suppliers/:id", allow("ADMIN"), async (q, r) => {
-  const supplierId = id(q.params.id);
-  const v = supplierSchema.parse(q.body);
-  await transaction(async (c) => {
-    const rows = await c.query(
-      "SELECT id FROM suppliers WHERE id=? FOR UPDATE",
-      [supplierId],
+    await auditoria(
+      c,
+      q.user!.id,
+      "SUPPLIER_CREATED",
+      "supplier",
+      resultado.insertId,
     );
-    if (!rows.length) fail(404, "Proveedor inexistente");
+    return resultado.insertId;
+  });
+  r.status(201).json({ id: idProveedor });
+});
+purchasing.put("/suppliers/:id", permitir("ADMIN"), async (q, r) => {
+  const idProveedor = identificador(q.params.id);
+  const v = esquemaProveedor.parse(q.body);
+  await transaccion(async (c) => {
+    const filas = await c.query(
+      "SELECT id FROM suppliers WHERE id=? FOR UPDATE",
+      [idProveedor],
+    );
+    if (!filas.length) fallar(404, "Proveedor inexistente");
     await c.query(
       "UPDATE suppliers SET name=?,tax_id=?,phone=?,email=?,active=? WHERE id=?",
-      [v.name, v.taxId, v.phone, v.email, v.active, supplierId],
+      [v.name, v.taxId, v.phone, v.email, v.active, idProveedor],
     );
-    await audit(c, q.user!.id, "SUPPLIER_UPDATED", "supplier", supplierId);
+    await auditoria(c, q.user!.id, "SUPPLIER_UPDATED", "supplier", idProveedor);
   });
   r.status(204).end();
 });
-purchasing.get("/inventory/receipts", allow("ADMIN"), async (_q, r) =>
+purchasing.get("/inventory/receipts", permitir("ADMIN"), async (_q, r) =>
   r.json(
-    await database().query(
+    await baseDatos().query(
       "SELECT r.*,s.name AS supplier,w.name AS warehouse FROM goods_receipts r JOIN suppliers s ON s.id=r.supplier_id JOIN warehouses w ON w.id=r.warehouse_id ORDER BY r.id DESC LIMIT 100",
     ),
   ),
 );
-purchasing.post("/inventory/receipts", allow("ADMIN"), async (q, r) => {
+purchasing.post("/inventory/receipts", permitir("ADMIN"), async (q, r) => {
   const v = z
     .object({
       supplierId: z.number().int().positive(),
@@ -84,68 +90,75 @@ purchasing.post("/inventory/receipts", allow("ADMIN"), async (q, r) => {
       "No repetir SKU",
     )
     .parse(q.body);
-  const key = z.string().uuid().parse(q.get("Idempotency-Key"));
+  const clave = z.string().uuid().parse(q.get("Idempotency-Key"));
   const hash = hashToken(JSON.stringify(v));
-  const receiptId = await transaction(async (c) => {
-    const suppliers = await c.query(
+  const idRecepcion = await transaccion(async (c) => {
+    const proveedores = await c.query(
       "SELECT id FROM suppliers WHERE id=? AND active=TRUE FOR UPDATE",
       [v.supplierId],
     );
-    if (!suppliers.length) fail(400, "Proveedor inactivo");
-    const old = await c.query(
+    if (!proveedores.length) fallar(400, "Proveedor inactivo");
+    const anterior = await c.query(
       "SELECT id,request_hash FROM goods_receipts WHERE idempotency_key=?",
-      [key],
+      [clave],
     );
-    if (old.length) {
-      if (old[0].request_hash !== hash) fail(409, "Clave reutilizada");
-      return old[0].id;
+    if (anterior.length) {
+      if (anterior[0].request_hash !== hash) fallar(409, "Clave reutilizada");
+      return anterior[0].id;
     }
-    const items = [];
+    const elementos = [];
     let total = 0;
     for (const i of [...v.items].sort((a, b) => a.productId - b.productId)) {
-      const products = await c.query(
+      const productos = await c.query(
         "SELECT quantity_precision FROM products WHERE id=? AND active=TRUE FOR UPDATE",
         [i.productId],
       );
-      if (!products.length) fail(400, "Producto inactivo");
-      const qty = toMilli(i.quantity),
-        cost = toCents(i.unitCost);
-      validatePrecision(qty, products[0].quantity_precision);
-      total += lineTotal(cost, qty);
-      items.push({ ...i, qty, cost });
+      if (!productos.length) fallar(400, "Producto inactivo");
+      const cantidad = toMilli(i.quantity),
+        costo = toCents(i.unitCost);
+      validarPrecision(cantidad, productos[0].quantity_precision);
+      total += lineTotal(costo, cantidad);
+      elementos.push({ ...i, qty: cantidad, cost: costo });
     }
-    if (!Number.isSafeInteger(total)) fail(400, "Importe fuera de rango");
-    const result = await c.query(
+    if (!Number.isSafeInteger(total)) fallar(400, "Importe fuera de rango");
+    const resultado = await c.query(
       "INSERT INTO goods_receipts(supplier_id,warehouse_id,document_reference,idempotency_key,request_hash,total_cost_cents,created_by) VALUES(?,?,?,?,?,?,?)",
       [
         v.supplierId,
         v.warehouseId,
         v.documentReference,
-        key,
+        clave,
         hash,
         total,
         q.user!.id,
       ],
     );
-    for (const i of items) {
+    for (const i of elementos) {
       await c.query(
         "INSERT INTO goods_receipt_lines(receipt_id,product_id,quantity_milli,unit_cost_cents) VALUES(?,?,?,?)",
-        [result.insertId, i.productId, i.qty, i.cost],
+        [resultado.insertId, i.productId, i.qty, i.cost],
       );
-      await changeStock(
+      await cambiarStock(
         c,
         i.productId,
         v.warehouseId,
         i.qty,
         "Ingreso " + v.documentReference,
-        "receipt:" + result.insertId + ":" + i.productId,
+        "receipt:" + resultado.insertId + ":" + i.productId,
         q.user!.id,
       );
     }
-    await audit(c, q.user!.id, "GOODS_RECEIVED", "receipt", result.insertId, {
-      supplierId: v.supplierId,
-    });
-    return result.insertId;
+    await auditoria(
+      c,
+      q.user!.id,
+      "GOODS_RECEIVED",
+      "receipt",
+      resultado.insertId,
+      {
+        supplierId: v.supplierId,
+      },
+    );
+    return resultado.insertId;
   });
-  r.status(201).json({ id: receiptId });
+  r.status(201).json({ id: idRecepcion });
 });

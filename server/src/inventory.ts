@@ -1,142 +1,142 @@
 import type { PoolConnection } from "mariadb";
-import { audit } from "./db.js";
-import { fail } from "./security.js";
-export async function lockBalance(
+import { auditoria } from "./db.js";
+import { fallar } from "./security.js";
+export async function bloquearSaldo(
   c: PoolConnection,
-  productId: number,
-  warehouseId: number,
+  idProducto: number,
+  idAlmacen: number,
 ) {
   const w = await c.query(
     "SELECT id FROM warehouses WHERE id=? AND active=TRUE",
-    [warehouseId],
+    [idAlmacen],
   );
-  if (!w.length) fail(400, "Almacén inactivo o inexistente");
+  if (!w.length) fallar(400, "Almacén inactivo o inexistente");
   await c.query(
     "INSERT IGNORE INTO stock_balances(product_id,warehouse_id) VALUES(?,?)",
-    [productId, warehouseId],
+    [idProducto, idAlmacen],
   );
-  const rows = await c.query(
+  const filas = await c.query(
     "SELECT quantity_milli FROM stock_balances WHERE product_id=? AND warehouse_id=? FOR UPDATE",
-    [productId, warehouseId],
+    [idProducto, idAlmacen],
   );
-  return rows[0].quantity_milli as number;
+  return filas[0].quantity_milli as number;
 }
-export async function available(
+export async function disponible(
   c: PoolConnection,
-  productId: number,
-  warehouseId: number,
-  physical: number,
+  idProducto: number,
+  idAlmacen: number,
+  fisico: number,
 ) {
-  const rows = await c.query(
+  const filas = await c.query(
     "SELECT COALESCE(SUM(quantity_milli),0) AS reserved FROM stock_reservations WHERE product_id=? AND warehouse_id=? AND status='ACTIVE' AND expires_at>UTC_TIMESTAMP()",
-    [productId, warehouseId],
+    [idProducto, idAlmacen],
   );
-  return physical - Number(rows[0].reserved);
+  return fisico - Number(filas[0].reserved);
 }
-export async function reserve(
+export async function reservar(
   c: PoolConnection,
-  productId: number,
-  quantityMilli: number,
-  origin: { orderId?: number; serviceId?: number },
-  expiresAt: Date,
+  idProducto: number,
+  milesimasCantidad: number,
+  origen: { orderId?: number; serviceId?: number },
+  venceEn: Date,
 ) {
-  const warehouses = await c.query(
+  const almacenes = await c.query(
     "SELECT id FROM warehouses WHERE active=TRUE AND (?=FALSE OR web_enabled=TRUE) ORDER BY id",
-    [Boolean(origin.orderId)],
+    [Boolean(origen.orderId)],
   );
-  let remaining = quantityMilli;
-  for (const w of warehouses) {
-    const physical = await lockBalance(c, productId, w.id);
-    const free = await available(c, productId, w.id, physical);
-    const take = Math.min(remaining, free);
-    if (take > 0) {
+  let restante = milesimasCantidad;
+  for (const w of almacenes) {
+    const fisico = await bloquearSaldo(c, idProducto, w.id);
+    const libre = await disponible(c, idProducto, w.id, fisico);
+    const tomar = Math.min(restante, libre);
+    if (tomar > 0) {
       await c.query(
         "INSERT INTO stock_reservations(product_id,warehouse_id,order_id,service_id,quantity_milli,expires_at) VALUES(?,?,?,?,?,?)",
         [
-          productId,
+          idProducto,
           w.id,
-          origin.orderId ?? null,
-          origin.serviceId ?? null,
-          take,
-          expiresAt,
+          origen.orderId ?? null,
+          origen.serviceId ?? null,
+          tomar,
+          venceEn,
         ],
       );
-      remaining -= take;
+      restante -= tomar;
     }
-    if (!remaining) break;
+    if (!restante) break;
   }
-  if (remaining)
-    fail(
+  if (restante)
+    fallar(
       409,
       "Existencias insuficientes. Actualiza la disponibilidad.",
       "INSUFFICIENT_STOCK",
     );
 }
-export async function changeStock(
+export async function cambiarStock(
   c: PoolConnection,
-  productId: number,
-  warehouseId: number,
+  idProducto: number,
+  idAlmacen: number,
   delta: number,
-  reason: string,
-  originKey: string,
-  userId: number | null,
+  motivo: string,
+  claveOrigen: string,
+  idUsuario: number | null,
 ) {
-  const physical = await lockBalance(c, productId, warehouseId);
+  const fisico = await bloquearSaldo(c, idProducto, idAlmacen);
   if (
     delta < 0 &&
-    (await available(c, productId, warehouseId, physical)) < -delta
+    (await disponible(c, idProducto, idAlmacen, fisico)) < -delta
   )
-    fail(409, "No hay stock libre suficiente");
+    fallar(409, "No hay stock libre suficiente");
   await c.query(
     "UPDATE stock_balances SET quantity_milli=quantity_milli+? WHERE product_id=? AND warehouse_id=?",
-    [delta, productId, warehouseId],
+    [delta, idProducto, idAlmacen],
   );
   await c.query(
     "INSERT INTO stock_movements(product_id,warehouse_id,delta_milli,reason,origin_key,user_id) VALUES(?,?,?,?,?,?)",
-    [productId, warehouseId, delta, reason, originKey, userId],
+    [idProducto, idAlmacen, delta, motivo, claveOrigen, idUsuario],
   );
-  await audit(c, userId, "STOCK_MOVEMENT", "product", productId, {
-    warehouseId,
+  await auditoria(c, idUsuario, "STOCK_MOVEMENT", "product", idProducto, {
+    warehouseId: idAlmacen,
     delta,
-    reason,
+    reason: motivo,
   });
 }
-export async function consumeReservations(
+export async function consumirReservas(
   c: PoolConnection,
-  origin: { orderId?: number; serviceId?: number },
-  userId: number,
+  origen: { orderId?: number; serviceId?: number },
+  idUsuario: number,
 ) {
-  const column = origin.orderId ? "order_id" : "service_id";
-  const originId = origin.orderId ?? origin.serviceId!;
-  const rows = await c.query(
-    `SELECT *,expires_at<=UTC_TIMESTAMP() AS expired FROM stock_reservations WHERE ${column}=? AND status='ACTIVE' ORDER BY product_id,warehouse_id,id FOR UPDATE`,
-    [originId],
+  const columna = origen.orderId ? "order_id" : "service_id";
+  const idOrigen = origen.orderId ?? origen.serviceId!;
+  const filas = await c.query(
+    `SELECT *,expires_at<=UTC_TIMESTAMP() AS expired FROM stock_reservations WHERE ${columna}=? AND status='ACTIVE' ORDER BY product_id,warehouse_id,id FOR UPDATE`,
+    [idOrigen],
   );
-  if (rows.some((r: any) => r.expired))
-    fail(
+  if (filas.some((r: any) => r.expired))
+    fallar(
       409,
       "Una reserva ha vencido. Cancela y vuelve a reservar los materiales.",
       "RESERVATION_EXPIRED",
     );
-  for (const r of rows) {
-    await lockBalance(c, r.product_id, r.warehouse_id);
+  for (const r of filas) {
+    await bloquearSaldo(c, r.product_id, r.warehouse_id);
     await c.query(
       "UPDATE stock_reservations SET status='CONSUMED' WHERE id=?",
       [r.id],
     );
-    await changeStock(
+    await cambiarStock(
       c,
       r.product_id,
       r.warehouse_id,
       -r.quantity_milli,
-      "Consumo " + column + " " + originId,
+      "Consumo " + columna + " " + idOrigen,
       "reservation:" + r.id,
-      userId,
+      idUsuario,
     );
   }
-  return rows.length;
+  return filas.length;
 }
-export function validatePrecision(q: number, precision: number) {
+export function validarPrecision(q: number, precision: number) {
   if (q % 10 ** (3 - precision) !== 0)
-    fail(400, "La cantidad no corresponde a la unidad de venta");
+    fallar(400, "La cantidad no corresponde a la unidad de venta");
 }

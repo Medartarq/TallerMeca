@@ -5,24 +5,24 @@ import { resolve, join, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { text, money, quantity, toCents, toMilli } from "@taller/shared";
-import { database, transaction, audit, parseJson } from "./db.js";
+import { baseDatos, transaccion, auditoria, parsearJson } from "./db.js";
 import {
-  allow,
-  id,
-  fail,
+  permitir,
+  identificador,
+  fallar,
   hashToken,
-  hashPassword,
-  verifyPassword,
-  rateLimit,
+  hashContrasena,
+  verificarContrasena,
+  limitarIntentos,
 } from "./security.js";
-import { changeStock } from "./inventory.js";
-const admin = allow("ADMIN"),
-  operator = allow("ADMIN", "ADVISOR");
-const requestKey = (q: any) =>
+import { cambiarStock } from "./inventory.js";
+const soloAdmin = permitir("ADMIN"),
+  adminOAsesor = permitir("ADMIN", "ADVISOR");
+const claveSolicitud = (q: any) =>
   z.string().uuid().parse(q.get("Idempotency-Key"));
-export function storageRoot() {
+export function raizAlmacenamiento() {
   if (process.env.NODE_ENV === "production" && !process.env.UPLOAD_DIR)
-    fail(
+    fallar(
       503,
       "Configura UPLOAD_DIR fuera del despliegue antes de subir archivos",
     );
@@ -30,36 +30,33 @@ export function storageRoot() {
     process.env.NODE_ENV === "production" &&
     !isAbsolute(process.env.UPLOAD_DIR!)
   )
-    fail(503, "UPLOAD_DIR debe ser una ruta absoluta persistente");
+    fallar(503, "UPLOAD_DIR debe ser una ruta absoluta persistente");
   return resolve(
     process.env.UPLOAD_DIR ||
       fileURLToPath(new URL("../../data/uploads/", import.meta.url)),
   );
 }
-export async function readAttachment(
-  attachmentId: number,
-  publicOnly: boolean,
-) {
-  const rows = await database().query(
+export async function leerAdjunto(idAdjunto: number, soloPublicos: boolean) {
+  const filas = await baseDatos().query(
     "SELECT * FROM attachments WHERE id=?" +
-      (publicOnly ? " AND is_public=TRUE" : ""),
-    [attachmentId],
+      (soloPublicos ? " AND is_public=TRUE" : ""),
+    [idAdjunto],
   );
-  if (!rows.length) fail(404, "Archivo no encontrado");
-  const file = rows[0];
-  const buffer = await readFile(join(storageRoot(), file.object_key));
-  return { buffer, mime: file.mime };
+  if (!filas.length) fallar(404, "Archivo no encontrado");
+  const archivo = filas[0];
+  const buffer = await readFile(join(raizAlmacenamiento(), archivo.object_key));
+  return { buffer, mime: archivo.mime };
 }
-export const operations = Router();
-operations.get("/customers", operator, async (_q, r) =>
+export const operaciones = Router();
+operaciones.get("/customers", adminOAsesor, async (_q, r) =>
   r.json(
-    await database().query(
+    await baseDatos().query(
       "SELECT id,name,document_number,phone,email FROM customers ORDER BY id DESC LIMIT 500",
     ),
   ),
 );
-operations.put("/customers/:id", operator, async (q, r) => {
-  const customerId = id(q.params.id);
+operaciones.put("/customers/:id", adminOAsesor, async (q, r) => {
+  const idCliente = identificador(q.params.id);
   const v = z
     .object({
       name: text(160).min(2),
@@ -68,27 +65,27 @@ operations.put("/customers/:id", operator, async (q, r) => {
       email: text(150),
     })
     .parse(q.body);
-  await transaction(async (c) => {
-    const rows = await c.query(
+  await transaccion(async (c) => {
+    const filas = await c.query(
       "SELECT id FROM customers WHERE id=? FOR UPDATE",
-      [customerId],
+      [idCliente],
     );
-    if (!rows.length) fail(404, "Cliente inexistente");
+    if (!filas.length) fallar(404, "Cliente inexistente");
     await c.query(
       "UPDATE customers SET name=?,document_number=?,phone=?,email=? WHERE id=?",
-      [v.name, v.document, v.phone, v.email, customerId],
+      [v.name, v.document, v.phone, v.email, idCliente],
     );
-    await audit(c, q.user!.id, "CUSTOMER_UPDATED", "customer", customerId);
+    await auditoria(c, q.user!.id, "CUSTOMER_UPDATED", "customer", idCliente);
   });
   r.status(204).end();
 });
-operations.get("/vehicles", operator, async (_q, r) => {
-  const rows = await database().query(
+operaciones.get("/vehicles", adminOAsesor, async (_q, r) => {
+  const filas = await baseDatos().query(
     "SELECT id,plate,brand,model,payload FROM vehicles ORDER BY id DESC LIMIT 500",
   );
   r.json(
-    rows.map((v: any) => {
-      const p = parseJson(v.payload);
+    filas.map((v: any) => {
+      const p = parsearJson(v.payload);
       return {
         id: v.id,
         plate: v.plate,
@@ -102,8 +99,8 @@ operations.get("/vehicles", operator, async (_q, r) => {
     }),
   );
 });
-operations.put("/vehicles/:id", operator, async (q, r) => {
-  const vehicleId = id(q.params.id);
+operaciones.put("/vehicles/:id", adminOAsesor, async (q, r) => {
+  const idVehiculo = identificador(q.params.id);
   const v = z
     .object({
       plate: text(20).min(3),
@@ -115,61 +112,61 @@ operations.put("/vehicles/:id", operator, async (q, r) => {
       vin: text(40),
     })
     .parse(q.body);
-  await transaction(async (c) => {
-    const rows = await c.query(
+  await transaccion(async (c) => {
+    const filas = await c.query(
       "SELECT id FROM vehicles WHERE id=? FOR UPDATE",
-      [vehicleId],
+      [idVehiculo],
     );
-    if (!rows.length) fail(404, "Vehículo inexistente");
+    if (!filas.length) fallar(404, "Vehículo inexistente");
     await c.query(
       "UPDATE vehicles SET plate=?,brand=?,model=?,payload=? WHERE id=?",
-      [v.plate.toUpperCase(), v.brand, v.model, JSON.stringify(v), vehicleId],
+      [v.plate.toUpperCase(), v.brand, v.model, JSON.stringify(v), idVehiculo],
     );
-    await audit(c, q.user!.id, "VEHICLE_UPDATED", "vehicle", vehicleId);
+    await auditoria(c, q.user!.id, "VEHICLE_UPDATED", "vehicle", idVehiculo);
   });
   r.status(204).end();
 });
-operations.post("/auth/password", async (q, r) => {
-  await rateLimit("password:" + q.user!.id, 10);
+operaciones.post("/auth/password", async (q, r) => {
+  await limitarIntentos("password:" + q.user!.id, 10);
   const v = z
     .object({
       currentPassword: z.string().max(128),
       newPassword: z.string().min(12).max(128),
     })
     .parse(q.body);
-  const rows = await database().query(
+  const filas = await baseDatos().query(
     "SELECT password_hash FROM users WHERE id=?",
     [q.user!.id],
   );
-  if (!(await verifyPassword(v.currentPassword, rows[0].password_hash)))
-    fail(400, "La contraseña actual es incorrecta");
-  const encoded = await hashPassword(v.newPassword);
-  await transaction(async (c) => {
+  if (!(await verificarContrasena(v.currentPassword, filas[0].password_hash)))
+    fallar(400, "La contraseña actual es incorrecta");
+  const codificado = await hashContrasena(v.newPassword);
+  await transaccion(async (c) => {
     await c.query("UPDATE users SET password_hash=? WHERE id=?", [
-      encoded,
+      codificado,
       q.user!.id,
     ]);
     await c.query("DELETE FROM sessions WHERE user_id=?", [q.user!.id]);
-    await audit(c, q.user!.id, "PASSWORD_CHANGED", "user", q.user!.id);
+    await auditoria(c, q.user!.id, "PASSWORD_CHANGED", "user", q.user!.id);
   });
   r.status(204).end();
 });
-operations.get("/attachments", async (q, r) => {
-  const serviceId = id(q.query.serviceId);
+operaciones.get("/attachments", async (q, r) => {
+  const idServicio = identificador(q.query.serviceId);
   r.json(
-    await database().query(
+    await baseDatos().query(
       "SELECT id,original_name,mime,byte_size,created_at FROM attachments WHERE service_id=? AND is_public=FALSE ORDER BY id",
-      [serviceId],
+      [idServicio],
     ),
   );
 });
-operations.get("/attachments/:id", async (q, r) => {
-  const file = await readAttachment(id(q.params.id), false);
-  r.setHeader("Content-Type", file.mime);
+operaciones.get("/attachments/:id", async (q, r) => {
+  const archivo = await leerAdjunto(identificador(q.params.id), false);
+  r.setHeader("Content-Type", archivo.mime);
   r.setHeader("Cache-Control", "private, no-store");
-  r.send(file.buffer);
+  r.send(archivo.buffer);
 });
-operations.post("/attachments", async (q, r) => {
+operaciones.post("/attachments", async (q, r) => {
   const v = z
     .object({
       name: text(180).min(1),
@@ -179,35 +176,35 @@ operations.post("/attachments", async (q, r) => {
     })
     .parse(q.body);
   if (v.public && q.user!.role !== "ADMIN")
-    fail(403, "Solo administración publica imágenes");
+    fallar(403, "Solo administración publica imágenes");
   if (!v.public && !v.serviceId)
-    fail(400, "Asociar la evidencia a un expediente");
+    fallar(400, "Asociar la evidencia a un expediente");
   const buffer = Buffer.from(v.content, "base64");
   if (buffer.length < 8 || buffer.length > 5 * 1024 * 1024)
-    fail(400, "Imagen de hasta 5 MB");
+    fallar(400, "Imagen de hasta 5 MB");
   const png = buffer
     .subarray(0, 8)
     .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
   const jpg = buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255;
-  if (!png && !jpg) fail(400, "Solo PNG o JPEG con firma válida");
-  const key = randomUUID() + (png ? ".png" : ".jpg");
-  const root = storageRoot();
-  await mkdir(root, { recursive: true, mode: 0o700 });
-  await writeFile(join(root, key), buffer, { flag: "wx", mode: 0o600 });
+  if (!png && !jpg) fallar(400, "Solo PNG o JPEG con firma válida");
+  const clave = randomUUID() + (png ? ".png" : ".jpg");
+  const raiz = raizAlmacenamiento();
+  await mkdir(raiz, { recursive: true, mode: 0o700 });
+  await writeFile(join(raiz, clave), buffer, { flag: "wx", mode: 0o600 });
   try {
-    const attachmentId = await transaction(async (c) => {
+    const idAdjunto = await transaccion(async (c) => {
       if (v.serviceId) {
         const s = await c.query("SELECT id FROM service_records WHERE id=?", [
           v.serviceId,
         ]);
-        if (!s.length) fail(404, "Expediente no encontrado");
+        if (!s.length) fallar(404, "Expediente no encontrado");
       }
-      const result = await c.query(
+      const resultado = await c.query(
         "INSERT INTO attachments(service_id,original_name,object_key,mime,byte_size,sha256,is_public,created_by) VALUES(?,?,?,?,?,?,?,?)",
         [
           v.serviceId ?? null,
           v.name,
-          key,
+          clave,
           png ? "image/png" : "image/jpeg",
           buffer.length,
           createHash("sha256").update(buffer).digest("hex"),
@@ -215,34 +212,34 @@ operations.post("/attachments", async (q, r) => {
           q.user!.id,
         ],
       );
-      await audit(
+      await auditoria(
         c,
         q.user!.id,
         "ATTACHMENT_CREATED",
         "attachment",
-        result.insertId,
+        resultado.insertId,
         { public: v.public, serviceId: v.serviceId },
       );
-      return result.insertId;
+      return resultado.insertId;
     });
     r.status(201).json({
-      id: attachmentId,
-      url: "/api/v1/" + (v.public ? "media/" : "attachments/") + attachmentId,
+      id: idAdjunto,
+      url: "/api/v1/" + (v.public ? "media/" : "attachments/") + idAdjunto,
     });
   } catch (e) {
-    await unlink(join(root, key)).catch(() => {});
+    await unlink(join(raiz, clave)).catch(() => {});
     throw e;
   }
 });
-operations.get("/services/:id/certificates", async (q, r) => {
-  const rows = await database().query(
+operaciones.get("/services/:id/certificates", async (q, r) => {
+  const filas = await baseDatos().query(
     "SELECT * FROM certificates WHERE service_id=? ORDER BY id DESC",
-    [id(q.params.id)],
+    [identificador(q.params.id)],
   );
-  r.json(rows.map((x: any) => ({ ...x, snapshot: parseJson(x.snapshot) })));
+  r.json(filas.map((x: any) => ({ ...x, snapshot: parsearJson(x.snapshot) })));
 });
-operations.post("/services/:id/certificates", operator, async (q, r) => {
-  const serviceId = id(q.params.id);
+operaciones.post("/services/:id/certificates", adminOAsesor, async (q, r) => {
+  const idServicio = identificador(q.params.id);
   const v = z
     .object({
       systems: z
@@ -260,90 +257,91 @@ operations.post("/services/:id/certificates", operator, async (q, r) => {
       responsible: text(160).min(2),
     })
     .parse(q.body);
-  const certificateId = await transaction(async (c) => {
-    const rows = await c.query(
+  const idCertificado = await transaccion(async (c) => {
+    const filas = await c.query(
       "SELECT * FROM service_records WHERE id=? FOR UPDATE",
-      [serviceId],
+      [idServicio],
     );
-    if (!rows.length) fail(404, "Servicio no encontrado");
-    const s = rows[0];
+    if (!filas.length) fallar(404, "Servicio no encontrado");
+    const s = filas[0];
     if (!["READY", "DELIVERED"].includes(s.status) || !s.verification)
-      fail(409, "Completa y verifica el servicio antes de certificar");
+      fallar(409, "Completa y verifica el servicio antes de certificar");
     if (v.systems.some((x) => x.result !== "OK"))
-      fail(
+      fallar(
         400,
         "Un certificado de operatividad requiere sistemas inspeccionados conformes; registrar pendientes en el expediente",
       );
-    const result = await c.query(
+    const resultado = await c.query(
       "INSERT INTO certificates(service_id,snapshot,created_by) VALUES(?,?,?)",
       [
-        serviceId,
+        idServicio,
         JSON.stringify({
           ...v,
-          vehicle: parseJson(s.snapshot),
-          workshop: parseJson(s.workshop_snapshot),
+          vehicle: parsearJson(s.snapshot),
+          workshop: parsearJson(s.workshop_snapshot),
           verification: s.verification,
           issuedAt: new Date().toISOString(),
         }),
         q.user!.id,
       ],
     );
-    await audit(
+    await auditoria(
       c,
       q.user!.id,
       "CERTIFICATE_ISSUED",
       "certificate",
-      result.insertId,
+      resultado.insertId,
     );
-    return result.insertId;
+    return resultado.insertId;
   });
-  r.status(201).json({ id: certificateId });
+  r.status(201).json({ id: idCertificado });
 });
-operations.post("/sales/:id/refunds", admin, async (q, r) => {
-  const orderId = id(q.params.id);
+operaciones.post("/sales/:id/refunds", soloAdmin, async (q, r) => {
+  const idPedido = identificador(q.params.id);
   const v = z
     .object({ amount: money, reference: text(200).min(3) })
     .parse(q.body);
-  const amount = toCents(v.amount);
-  if (!amount) fail(400, "Reembolso positivo requerido");
-  const key = requestKey(q);
-  await transaction(async (c) => {
-    const rows = await c.query(
+  const importe = toCents(v.amount);
+  if (!importe) fallar(400, "Reembolso positivo requerido");
+  const clave = claveSolicitud(q);
+  await transaccion(async (c) => {
+    const filas = await c.query(
       "SELECT * FROM sales_orders WHERE id=? FOR UPDATE",
-      [orderId],
+      [idPedido],
     );
-    if (!rows.length) fail(404, "Pedido inexistente");
-    const old = await c.query("SELECT * FROM refunds WHERE idempotency_key=?", [
-      key,
-    ]);
-    if (old.length) {
+    if (!filas.length) fallar(404, "Pedido inexistente");
+    const anterior = await c.query(
+      "SELECT * FROM refunds WHERE idempotency_key=?",
+      [clave],
+    );
+    if (anterior.length) {
       if (
-        old[0].order_id !== orderId ||
-        old[0].amount_cents !== amount ||
-        old[0].reference !== v.reference
+        anterior[0].order_id !== idPedido ||
+        anterior[0].amount_cents !== importe ||
+        anterior[0].reference !== v.reference
       )
-        fail(409, "Clave reutilizada");
+        fallar(409, "Clave reutilizada");
       return;
     }
-    if (rows[0].payment_cents < amount)
-      fail(400, "El reembolso supera el pago neto registrado");
+    if (filas[0].payment_cents < importe)
+      fallar(400, "El reembolso supera el pago neto registrado");
     await c.query(
       "INSERT INTO refunds(order_id,amount_cents,reference,idempotency_key,created_by) VALUES(?,?,?,?,?)",
-      [orderId, amount, v.reference, key, q.user!.id],
+      [idPedido, importe, v.reference, clave, q.user!.id],
     );
     await c.query(
       "UPDATE sales_orders SET payment_cents=payment_cents-? WHERE id=?",
-      [amount, orderId],
+      [importe, idPedido],
     );
-    await audit(c, q.user!.id, "REFUND_RECORDED", "sale", orderId, {
-      amount,
+    await auditoria(c, q.user!.id, "REFUND_RECORDED", "sale", idPedido, {
+      amount: importe,
       reference: v.reference,
     });
   });
   r.status(204).end();
 });
-operations.post("/sales/:id/returns", operator, async (q, r) => {
-  const orderId = id(q.params.id);
+operaciones.post("/sales/:id/returns", adminOAsesor, async (q, r) => {
+  const idPedido = identificador(q.params.id);
   const v = z
     .object({
       lineId: z.number().int().positive(),
@@ -353,172 +351,182 @@ operations.post("/sales/:id/returns", operator, async (q, r) => {
       reason: text(500).min(5),
     })
     .parse(q.body);
-  const key = requestKey(q);
-  const amount = toMilli(v.quantity);
-  await transaction(async (c) => {
-    const orders = await c.query(
+  const clave = claveSolicitud(q);
+  const importe = toMilli(v.quantity);
+  await transaccion(async (c) => {
+    const pedidos = await c.query(
       "SELECT status FROM sales_orders WHERE id=? FOR UPDATE",
-      [orderId],
+      [idPedido],
     );
-    if (!orders.length || orders[0].status !== "DELIVERED")
-      fail(409, "Solo devoluciones de pedidos entregados");
-    const old = await c.query(
+    if (!pedidos.length || pedidos[0].status !== "DELIVERED")
+      fallar(409, "Solo devoluciones de pedidos entregados");
+    const anterior = await c.query(
       "SELECT * FROM sales_returns WHERE idempotency_key=?",
-      [key],
+      [clave],
     );
-    if (old.length) {
+    if (anterior.length) {
       if (
-        old[0].order_id !== orderId ||
-        old[0].line_id !== v.lineId ||
-        old[0].quantity_milli !== amount ||
-        old[0].warehouse_id !== v.warehouseId ||
-        Boolean(old[0].restock) !== v.restock ||
-        old[0].reason !== v.reason
+        anterior[0].order_id !== idPedido ||
+        anterior[0].line_id !== v.lineId ||
+        anterior[0].quantity_milli !== importe ||
+        anterior[0].warehouse_id !== v.warehouseId ||
+        Boolean(anterior[0].restock) !== v.restock ||
+        anterior[0].reason !== v.reason
       )
-        fail(409, "Clave reutilizada");
+        fallar(409, "Clave reutilizada");
       return;
     }
-    const lines = await c.query(
+    const lineas = await c.query(
       "SELECT * FROM sales_lines WHERE order_id=? AND id=?",
-      [orderId, v.lineId],
+      [idPedido, v.lineId],
     );
-    if (!lines.length) fail(404, "Línea inexistente");
-    const returned = await c.query(
+    if (!lineas.length) fallar(404, "Línea inexistente");
+    const devuelto = await c.query(
       "SELECT COALESCE(SUM(quantity_milli),0) AS amount FROM sales_returns WHERE line_id=?",
       [v.lineId],
     );
-    const installed = await c.query(
+    const instalado = await c.query(
       "SELECT COALESCE(SUM(quantity_milli),0) AS amount FROM service_sold_materials WHERE sales_line_id=?",
       [v.lineId],
     );
     if (
-      amount + Number(returned[0].amount) + Number(installed[0].amount) >
-      lines[0].quantity_milli
+      importe + Number(devuelto[0].amount) + Number(instalado[0].amount) >
+      lineas[0].quantity_milli
     )
-      fail(
+      fallar(
         400,
         "La cantidad supera lo vendido libre de instalaciones y devoluciones previas",
       );
-    const result = await c.query(
+    const resultado = await c.query(
       "INSERT INTO sales_returns(order_id,line_id,warehouse_id,quantity_milli,restock,reason,idempotency_key,created_by) VALUES(?,?,?,?,?,?,?,?)",
       [
-        orderId,
+        idPedido,
         v.lineId,
         v.warehouseId,
-        amount,
+        importe,
         v.restock,
         v.reason,
-        key,
+        clave,
         q.user!.id,
       ],
     );
     if (v.restock)
-      await changeStock(
+      await cambiarStock(
         c,
-        lines[0].product_id,
+        lineas[0].product_id,
         v.warehouseId,
-        amount,
+        importe,
         "Devolución inspeccionada: " + v.reason,
-        "return:" + result.insertId,
+        "return:" + resultado.insertId,
         q.user!.id,
       );
-    await audit(c, q.user!.id, "SALE_RETURNED", "sale", orderId, {
+    await auditoria(c, q.user!.id, "SALE_RETURNED", "sale", idPedido, {
       lineId: v.lineId,
-      quantityMilli: amount,
+      quantityMilli: importe,
       restock: v.restock,
     });
   });
   r.status(204).end();
 });
-operations.post("/services/:id/sold-materials", operator, async (q, r) => {
-  const serviceId = id(q.params.id);
+operaciones.post("/services/:id/sold-materials", adminOAsesor, async (q, r) => {
+  const idServicio = identificador(q.params.id);
   const v = z
     .object({ salesLineId: z.number().int().positive(), quantity })
     .parse(q.body);
-  const amount = toMilli(v.quantity);
-  await transaction(async (c) => {
+  const importe = toMilli(v.quantity);
+  await transaccion(async (c) => {
     const s = await c.query(
       "SELECT status FROM service_records WHERE id=? FOR UPDATE",
-      [serviceId],
+      [idServicio],
     );
     if (!s.length || ["DELIVERED", "CANCELLED"].includes(s[0].status))
-      fail(409, "Servicio no abierto");
-    const lines = await c.query(
+      fallar(409, "Servicio no abierto");
+    const lineas = await c.query(
       "SELECT l.*,o.status FROM sales_lines l JOIN sales_orders o ON o.id=l.order_id WHERE l.id=? FOR UPDATE",
       [v.salesLineId],
     );
-    if (!lines.length || lines[0].status !== "DELIVERED")
-      fail(400, "La pieza debe pertenecer a una venta entregada");
-    const already = await c.query(
+    if (!lineas.length || lineas[0].status !== "DELIVERED")
+      fallar(400, "La pieza debe pertenecer a una venta entregada");
+    const yaVinculada = await c.query(
       "SELECT * FROM service_sold_materials WHERE service_id=? AND sales_line_id=?",
-      [serviceId, v.salesLineId],
+      [idServicio, v.salesLineId],
     );
-    if (already.length) {
-      if (already[0].quantity_milli !== amount)
-        fail(409, "Esta pieza ya fue vinculada con otra cantidad");
+    if (yaVinculada.length) {
+      if (yaVinculada[0].quantity_milli !== importe)
+        fallar(409, "Esta pieza ya fue vinculada con otra cantidad");
       return;
     }
-    const used = await c.query(
+    const usado = await c.query(
       "SELECT COALESCE(SUM(quantity_milli),0) AS amount FROM service_sold_materials WHERE sales_line_id=?",
       [v.salesLineId],
     );
-    const returns = await c.query(
+    const devoluciones = await c.query(
       "SELECT COALESCE(SUM(quantity_milli),0) AS amount FROM sales_returns WHERE line_id=?",
       [v.salesLineId],
     );
     if (
-      amount + Number(used[0].amount) + Number(returns[0].amount) >
-      lines[0].quantity_milli
+      importe + Number(usado[0].amount) + Number(devoluciones[0].amount) >
+      lineas[0].quantity_milli
     )
-      fail(400, "La cantidad ya está instalada o devuelta");
+      fallar(400, "La cantidad ya está instalada o devuelta");
     await c.query(
       "INSERT INTO service_sold_materials(service_id,sales_line_id,quantity_milli,created_by) VALUES(?,?,?,?)",
-      [serviceId, v.salesLineId, amount, q.user!.id],
+      [idServicio, v.salesLineId, importe, q.user!.id],
     );
-    await audit(c, q.user!.id, "SOLD_MATERIAL_LINKED", "service", serviceId, {
-      salesLineId: v.salesLineId,
-      quantityMilli: amount,
-    });
+    await auditoria(
+      c,
+      q.user!.id,
+      "SOLD_MATERIAL_LINKED",
+      "service",
+      idServicio,
+      {
+        salesLineId: v.salesLineId,
+        quantityMilli: importe,
+      },
+    );
   });
   r.status(204).end();
 });
-operations.get("/services/:id/sold-materials", async (q, r) =>
+operaciones.get("/services/:id/sold-materials", async (q, r) =>
   r.json(
-    await database().query(
+    await baseDatos().query(
       "SELECT m.*,l.name,l.sku,l.unit,l.order_id,JSON_UNQUOTE(JSON_EXTRACT(o.settings_snapshot,'$.salePrefix')) AS sale_prefix FROM service_sold_materials m JOIN sales_lines l ON l.id=m.sales_line_id JOIN sales_orders o ON o.id=l.order_id WHERE m.service_id=?",
-      [id(q.params.id)],
+      [identificador(q.params.id)],
     ),
   ),
 );
-operations.get("/sales/:id/returns", operator, async (q, r) =>
+operaciones.get("/sales/:id/returns", adminOAsesor, async (q, r) =>
   r.json({
-    returns: await database().query(
+    returns: await baseDatos().query(
       "SELECT r.*,l.name FROM sales_returns r JOIN sales_lines l ON l.id=r.line_id WHERE r.order_id=? ORDER BY r.id",
-      [id(q.params.id)],
+      [identificador(q.params.id)],
     ),
-    refunds: await database().query(
+    refunds: await baseDatos().query(
       "SELECT id,amount_cents,reference,created_at FROM refunds WHERE order_id=?",
-      [id(q.params.id)],
+      [identificador(q.params.id)],
     ),
   }),
 );
-operations.post("/users/:id/active", admin, async (q, r) => {
-  const target = id(q.params.id);
-  const active = z.boolean().parse(q.body.active);
-  if (target === q.user!.id) fail(400, "No puedes desactivar tu propia sesión");
-  await transaction(async (c) => {
-    const users = await c.query(
+operaciones.post("/users/:id/active", soloAdmin, async (q, r) => {
+  const objetivo = identificador(q.params.id);
+  const activo = z.boolean().parse(q.body.active);
+  if (objetivo === q.user!.id)
+    fallar(400, "No puedes desactivar tu propia sesión");
+  await transaccion(async (c) => {
+    const usuarios = await c.query(
       "SELECT id,role FROM users WHERE role='ADMIN' AND active=TRUE FOR UPDATE",
     );
-    const rows = await c.query("SELECT role FROM users WHERE id=?", [target]);
-    if (!rows.length) fail(404, "Usuario no encontrado");
-    if (!active && rows[0].role === "ADMIN" && users.length < 2)
-      fail(409, "Conservar un administrador activo");
-    await c.query("UPDATE users SET active=? WHERE id=?", [active, target]);
-    if (!active)
-      await c.query("DELETE FROM sessions WHERE user_id=?", [target]);
-    await audit(c, q.user!.id, "USER_ACTIVE_CHANGED", "user", target, {
-      active,
+    const filas = await c.query("SELECT role FROM users WHERE id=?", [
+      objetivo,
+    ]);
+    if (!filas.length) fallar(404, "Usuario no encontrado");
+    if (!activo && filas[0].role === "ADMIN" && usuarios.length < 2)
+      fallar(409, "Conservar un administrador activo");
+    await c.query("UPDATE users SET active=? WHERE id=?", [activo, objetivo]);
+    if (!activo)
+      await c.query("DELETE FROM sessions WHERE user_id=?", [objetivo]);
+    await auditoria(c, q.user!.id, "USER_ACTIVE_CHANGED", "user", objetivo, {
+      active: activo,
     });
   });
   r.status(204).end();

@@ -19,39 +19,39 @@ import {
   text,
   money,
 } from "@taller/shared";
-import { config } from "./config.js";
-import { database, transaction, parseJson, audit } from "./db.js";
+import { configuracion } from "./config.js";
+import { baseDatos, transaccion, parsearJson, auditoria } from "./db.js";
 import {
-  requireUser,
-  allow,
-  hashPassword,
-  verifyPassword,
+  requerirUsuario,
+  permitir,
+  hashContrasena,
+  verificarContrasena,
   hashToken,
-  fail,
-  id,
-  rateLimit,
+  fallar,
+  identificador,
+  limitarIntentos,
 } from "./security.js";
 import {
-  lockBalance,
-  available,
-  reserve,
-  changeStock,
-  consumeReservations,
-  validatePrecision,
+  bloquearSaldo,
+  disponible,
+  reservar,
+  cambiarStock,
+  consumirReservas,
+  validarPrecision,
 } from "./inventory.js";
-import { operations, readAttachment } from "./operations.js";
+import { operaciones, leerAdjunto } from "./operations.js";
 import { purchasing } from "./purchasing.js";
 
-const admin = allow("ADMIN"),
-  operator = allow("ADMIN", "ADVISOR");
-async function settings(c: any = database()) {
-  const rows = await c.query("SELECT payload FROM app_settings WHERE id=1");
-  return rows.length
-    ? settingsSchema.parse(parseJson(rows[0].payload))
+const soloAdmin = permitir("ADMIN"),
+  adminOAsesor = permitir("ADMIN", "ADVISOR");
+async function leerConfiguracion(c: any = baseDatos()) {
+  const filas = await c.query("SELECT payload FROM app_settings WHERE id=1");
+  return filas.length
+    ? settingsSchema.parse(parsearJson(filas[0].payload))
     : defaultSettings;
 }
-const productSelect = `SELECT p.*, COALESCE((SELECT SUM(b.quantity_milli) FROM stock_balances b JOIN warehouses w ON w.id=b.warehouse_id WHERE b.product_id=p.id AND w.active=TRUE AND w.web_enabled=TRUE),0)-COALESCE((SELECT SUM(r.quantity_milli) FROM stock_reservations r JOIN warehouses w ON w.id=r.warehouse_id WHERE r.product_id=p.id AND w.active=TRUE AND w.web_enabled=TRUE AND r.status='ACTIVE' AND r.expires_at>UTC_TIMESTAMP()),0) AS available_milli FROM products p`;
-function productDto(p: any) {
+const consultaProductos = `SELECT p.*, COALESCE((SELECT SUM(b.quantity_milli) FROM stock_balances b JOIN warehouses w ON w.id=b.warehouse_id WHERE b.product_id=p.id AND w.active=TRUE AND w.web_enabled=TRUE),0)-COALESCE((SELECT SUM(r.quantity_milli) FROM stock_reservations r JOIN warehouses w ON w.id=r.warehouse_id WHERE r.product_id=p.id AND w.active=TRUE AND w.web_enabled=TRUE AND r.status='ACTIVE' AND r.expires_at>UTC_TIMESTAMP()),0) AS available_milli FROM products p`;
+function productoDto(p: any) {
   return {
     id: p.id,
     sku: p.sku,
@@ -71,7 +71,7 @@ function productDto(p: any) {
     availableMilli: Number(p.available_milli || 0),
   };
 }
-const publicSettings = (s: any) => ({
+const configuracionPublica = (s: any) => ({
   name: s.name,
   legalName: s.legalName,
   address: s.address,
@@ -85,18 +85,18 @@ const publicSettings = (s: any) => ({
   primaryColor: s.primaryColor,
   currency: s.currency,
 });
-const keySchema = z
+const esquemaClave = z
   .string()
   .min(16)
   .max(80)
   .regex(/^[A-Za-z0-9_-]+$/);
-const uuidKey = (req: express.Request) =>
-  keySchema.parse(req.get("Idempotency-Key"));
-export function createApp() {
-  const app = express();
-  app.disable("x-powered-by");
-  app.set("trust proxy", config.trustProxy);
-  app.use(
+const claveUuid = (req: express.Request) =>
+  esquemaClave.parse(req.get("Idempotency-Key"));
+export function crearAplicacion() {
+  const aplicacion = express();
+  aplicacion.disable("x-powered-by");
+  aplicacion.set("trust proxy", configuracion.trustProxy);
+  aplicacion.use(
     helmet({
       contentSecurityPolicy: {
         directives: {
@@ -107,48 +107,50 @@ export function createApp() {
       crossOriginResourcePolicy: { policy: "same-origin" },
     }),
   );
-  app.use(express.json({ limit: "8mb" }));
-  app.use((req, res, next) => {
+  aplicacion.use(express.json({ limit: "8mb" }));
+  aplicacion.use((req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
-      const origin = req.get("origin");
-      const origins = new Set([
-        config.origin,
-        ...(!config.production
+      const origen = req.get("origin");
+      const origenes = new Set([
+        configuracion.origin,
+        ...(!configuracion.production
           ? [
-              `http://localhost:${config.port}`,
-              `http://127.0.0.1:${config.port}`,
+              `http://localhost:${configuracion.port}`,
+              `http://127.0.0.1:${configuracion.port}`,
               "http://localhost:5173",
               "http://127.0.0.1:5173",
             ]
           : []),
       ]);
-      if (origin && !origins.has(origin))
+      if (origen && !origenes.has(origen))
         return res.status(403).json({ error: "Origen no permitido" });
     }
     next();
   });
-  app.get("/api/v1/health", async (_q, r) => {
+  aplicacion.get("/api/v1/health", async (_q, r) => {
     try {
-      await database().query("SELECT 1");
+      await baseDatos().query("SELECT 1");
       r.json({ status: "ok", service: "gestion-taller" });
     } catch {
       r.status(503).json({ status: "error", service: "gestion-taller" });
     }
   });
-  app.get("/api/v1/media/:id", async (q, r) => {
-    const file = await readAttachment(id(q.params.id), true);
-    r.setHeader("Content-Type", file.mime);
+  aplicacion.get("/api/v1/media/:id", async (q, r) => {
+    const archivo = await leerAdjunto(identificador(q.params.id), true);
+    r.setHeader("Content-Type", archivo.mime);
     r.setHeader("Cache-Control", "public, max-age=3600");
-    r.send(file.buffer);
+    r.send(archivo.buffer);
   });
-  app.get("/api/v1/setup/status", async (_q, r) => {
-    const rows = await database().query("SELECT COUNT(*) AS count FROM users");
-    r.json({ initialized: rows[0].count > 0 });
+  aplicacion.get("/api/v1/setup/status", async (_q, r) => {
+    const filas = await baseDatos().query(
+      "SELECT COUNT(*) AS count FROM users",
+    );
+    r.json({ initialized: filas[0].count > 0 });
   });
-  app.post("/api/v1/setup", async (q, r) => {
-    await rateLimit("setup:" + q.ip, 10);
-    const input = z
+  aplicacion.post("/api/v1/setup", async (q, r) => {
+    await limitarIntentos("setup:" + q.ip, 10);
+    const entrada = z
       .object({
         token: z.string().min(32),
         name: text(160).min(2),
@@ -157,286 +159,303 @@ export function createApp() {
       })
       .parse(q.body);
     const actual = process.env.BOOTSTRAP_TOKEN || "";
-    const provided = Buffer.from(input.token);
-    const expected = Buffer.from(actual);
+    const proporcionado = Buffer.from(entrada.token);
+    const esperado = Buffer.from(actual);
     if (
       !actual ||
-      provided.length !== expected.length ||
-      !timingSafeEqual(provided, expected)
+      proporcionado.length !== esperado.length ||
+      !timingSafeEqual(proporcionado, esperado)
     )
-      fail(403, "Token de inicialización incorrecto");
-    const pw = await hashPassword(input.password);
-    const userId = await transaction(async (c) => {
+      fallar(403, "Token de inicialización incorrecto");
+    const contrasena = await hashContrasena(entrada.password);
+    const idUsuario = await transaccion(async (c) => {
       await c.query("SELECT id FROM app_settings WHERE id=1 FOR UPDATE");
-      const users = await c.query("SELECT id FROM users LIMIT 1");
-      if (users.length) fail(409, "La instalación ya fue inicializada");
-      const result = await c.query(
+      const usuarios = await c.query("SELECT id FROM users LIMIT 1");
+      if (usuarios.length) fallar(409, "La instalación ya fue inicializada");
+      const resultado = await c.query(
         "INSERT INTO users(name,email,password_hash,role) VALUES(?,?,?,'ADMIN')",
-        [input.name, input.email.toLowerCase(), pw],
+        [entrada.name, entrada.email.toLowerCase(), contrasena],
       );
-      await audit(c, result.insertId, "INITIAL_SETUP", "user", result.insertId);
-      return result.insertId;
+      await auditoria(
+        c,
+        resultado.insertId,
+        "INITIAL_SETUP",
+        "user",
+        resultado.insertId,
+      );
+      return resultado.insertId;
     });
-    r.status(201).json({ id: userId });
+    r.status(201).json({ id: idUsuario });
   });
-  app.post("/api/v1/auth/login", async (q, r) => {
-    await rateLimit("login:" + q.ip, 30);
-    const input = z
+  aplicacion.post("/api/v1/auth/login", async (q, r) => {
+    await limitarIntentos("login:" + q.ip, 30);
+    const entrada = z
       .object({
         email: z.string().email(),
         password: z.string().min(1).max(128),
       })
       .parse(q.body);
-    await rateLimit("identity:" + input.email.toLowerCase(), 12);
-    const users = await database().query(
+    await limitarIntentos("identity:" + entrada.email.toLowerCase(), 12);
+    const usuarios = await baseDatos().query(
       "SELECT * FROM users WHERE email=? AND active=TRUE",
-      [input.email.toLowerCase()],
+      [entrada.email.toLowerCase()],
     );
     if (
-      !users.length ||
-      !(await verifyPassword(input.password, users[0].password_hash))
+      !usuarios.length ||
+      !(await verificarContrasena(entrada.password, usuarios[0].password_hash))
     )
-      fail(401, "Correo o contraseña incorrectos");
+      fallar(401, "Correo o contraseña incorrectos");
     const token = randomBytes(32).toString("base64url");
-    await database().query(
+    await baseDatos().query(
       "INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))",
-      [hashToken(token), users[0].id],
+      [hashToken(token), usuarios[0].id],
     );
-    r.cookie(config.cookie, token, {
+    r.cookie(configuracion.cookie, token, {
       httpOnly: true,
-      secure: config.production,
+      secure: configuracion.production,
       sameSite: "lax",
       path: "/",
       maxAge: 28800000,
     });
-    const { id, name, email, role } = users[0];
-    r.json({ id, name, email, role });
+    const { id: identificador, name: nombre, email, role } = usuarios[0];
+    r.json({ id: identificador, name: nombre, email, role });
   });
-  app.post("/api/v1/auth/logout", requireUser, async (q, r) => {
+  aplicacion.post("/api/v1/auth/logout", requerirUsuario, async (q, r) => {
     const cookie = q.headers.cookie
       ?.split(";")
       .map((x) => x.trim())
-      .find((x) => x.startsWith(config.cookie + "="))
-      ?.slice(config.cookie.length + 1);
-    await database().query("DELETE FROM sessions WHERE token_hash=?", [
+      .find((x) => x.startsWith(configuracion.cookie + "="))
+      ?.slice(configuracion.cookie.length + 1);
+    await baseDatos().query("DELETE FROM sessions WHERE token_hash=?", [
       hashToken(cookie || ""),
     ]);
-    r.clearCookie(config.cookie, {
+    r.clearCookie(configuracion.cookie, {
       path: "/",
-      secure: config.production,
+      secure: configuracion.production,
       httpOnly: true,
       sameSite: "lax",
     });
     r.status(204).end();
   });
-  app.get("/api/v1/auth/me", requireUser, (q, r) => r.json(q.user));
-  app.get("/api/v1/public/site", async (_q, r) =>
-    r.json(publicSettings(await settings())),
+  aplicacion.get("/api/v1/auth/me", requerirUsuario, (q, r) => r.json(q.user));
+  aplicacion.get("/api/v1/public/site", async (_q, r) =>
+    r.json(configuracionPublica(await leerConfiguracion())),
   );
-  app.get("/api/v1/public/products", async (q, r) => {
-    const search = text(100).parse(q.query.search || "");
-    const category = text(80).parse(q.query.category || "");
-    const page = z.coerce
+  aplicacion.get("/api/v1/public/products", async (q, r) => {
+    const busqueda = text(100).parse(q.query.search || "");
+    const categoria = text(80).parse(q.query.category || "");
+    const pagina = z.coerce
       .number()
       .int()
       .min(1)
       .max(10000)
       .parse(q.query.page || 1);
-    const where =
+    const condicion =
       " WHERE p.active=TRUE AND p.published=TRUE AND (?='' OR p.name LIKE ? OR p.sku LIKE ? OR p.brand LIKE ?) AND (?='' OR p.category=?)";
-    const params = [
-      search,
-      "%" + search + "%",
-      "%" + search + "%",
-      "%" + search + "%",
-      category,
-      category,
+    const parametros = [
+      busqueda,
+      "%" + busqueda + "%",
+      "%" + busqueda + "%",
+      "%" + busqueda + "%",
+      categoria,
+      categoria,
     ];
-    const products = await database().query(
-      productSelect +
-        where +
+    const productos = await baseDatos().query(
+      consultaProductos +
+        condicion +
         " ORDER BY p.featured DESC,p.id DESC LIMIT 24 OFFSET ?",
-      [...params, (page - 1) * 24],
+      [...parametros, (pagina - 1) * 24],
     );
-    const count = await database().query(
-      "SELECT COUNT(*) AS total FROM products p" + where,
-      params,
+    const conteo = await baseDatos().query(
+      "SELECT COUNT(*) AS total FROM products p" + condicion,
+      parametros,
     );
-    const categories = await database().query(
+    const categorias = await baseDatos().query(
       "SELECT DISTINCT category FROM products WHERE active=TRUE AND published=TRUE ORDER BY category",
     );
     r.json({
-      items: products.map(productDto),
-      total: count[0].total,
-      page,
-      categories: categories.map((x: any) => x.category),
+      items: productos.map(productoDto),
+      total: conteo[0].total,
+      page: pagina,
+      categories: categorias.map((x: any) => x.category),
     });
   });
-  app.get("/api/v1/public/products/:slug", async (q, r) => {
-    const rows = await database().query(
-      productSelect + " WHERE p.slug=? AND p.active=TRUE AND p.published=TRUE",
+  aplicacion.get("/api/v1/public/products/:slug", async (q, r) => {
+    const filas = await baseDatos().query(
+      consultaProductos +
+        " WHERE p.slug=? AND p.active=TRUE AND p.published=TRUE",
       [q.params.slug],
     );
-    if (!rows.length) fail(404, "Producto no encontrado");
-    r.json(productDto(rows[0]));
+    if (!filas.length) fallar(404, "Producto no encontrado");
+    r.json(productoDto(filas[0]));
   });
-  app.post("/api/v1/public/checkout", async (q, r) => {
-    await rateLimit("checkout:" + q.ip, 30);
-    const input = checkoutSchema.parse(q.body);
-    const key = uuidKey(q);
-    const requestHash = hashToken(JSON.stringify(input));
-    const output = await transaction(async (c) => {
+  aplicacion.post("/api/v1/public/checkout", async (q, r) => {
+    await limitarIntentos("checkout:" + q.ip, 30);
+    const entrada = checkoutSchema.parse(q.body);
+    const clave = claveUuid(q);
+    const hashSolicitud = hashToken(JSON.stringify(entrada));
+    const salida = await transaccion(async (c) => {
       await c.query(
         "INSERT IGNORE INTO checkout_requests(idempotency_key,request_hash) VALUES(?,?)",
-        [key, requestHash],
+        [clave, hashSolicitud],
       );
-      const requests = await c.query(
+      const solicitudes = await c.query(
         "SELECT * FROM checkout_requests WHERE idempotency_key=? FOR UPDATE",
-        [key],
+        [clave],
       );
-      if (requests[0].request_hash !== requestHash)
-        fail(409, "La clave de solicitud ya fue utilizada con otros datos");
-      if (requests[0].order_id) {
-        const old = await c.query(
+      if (solicitudes[0].request_hash !== hashSolicitud)
+        fallar(409, "La clave de solicitud ya fue utilizada con otros datos");
+      if (solicitudes[0].order_id) {
+        const anterior = await c.query(
           "SELECT id,public_token,total_cents,currency,JSON_UNQUOTE(JSON_EXTRACT(settings_snapshot,'$.salePrefix')) AS salePrefix FROM sales_orders WHERE id=?",
-          [requests[0].order_id],
+          [solicitudes[0].order_id],
         );
-        return old[0];
+        return anterior[0];
       }
-      const site = await settings(c);
+      const sitio = await leerConfiguracion(c);
       let total = 0;
-      const items = [];
-      for (const item of [...input.items].sort(
+      const elementos = [];
+      for (const elemento of [...entrada.items].sort(
         (a, b) => a.productId - b.productId,
       )) {
-        const rows = await c.query(
+        const filas = await c.query(
           "SELECT * FROM products WHERE id=? AND active=TRUE AND published=TRUE FOR UPDATE",
-          [item.productId],
+          [elemento.productId],
         );
-        if (!rows.length) fail(409, "Un producto ya no está disponible");
-        const product = rows[0];
-        if (product.price_cents !== item.expectedPriceCents)
-          fail(
+        if (!filas.length) fallar(409, "Un producto ya no está disponible");
+        const producto = filas[0];
+        if (producto.price_cents !== elemento.expectedPriceCents)
+          fallar(
             409,
             "El precio cambió. Actualiza el carrito y confirma nuevamente.",
             "PRICE_CHANGED",
           );
-        const qty = toMilli(item.quantity);
-        validatePrecision(qty, product.quantity_precision);
-        const sum = lineTotal(product.price_cents, qty);
-        total += sum;
-        if (!Number.isSafeInteger(total)) fail(400, "Pedido fuera de rango");
-        items.push({ product, qty, sum });
+        const cantidad = toMilli(elemento.quantity);
+        validarPrecision(cantidad, producto.quantity_precision);
+        const suma = lineTotal(producto.price_cents, cantidad);
+        total += suma;
+        if (!Number.isSafeInteger(total)) fallar(400, "Pedido fuera de rango");
+        elementos.push({ product: producto, qty: cantidad, sum: suma });
       }
-      const expiry = new Date(Date.now() + config.reservationHours * 3600000);
+      const vencimiento = new Date(
+        Date.now() + configuracion.reservationHours * 3600000,
+      );
       const token = randomBytes(24).toString("hex");
-      const order = await c.query(
+      const pedido = await c.query(
         "INSERT INTO sales_orders(public_token,customer_name,phone,email,notes,total_cents,currency,expires_at,settings_snapshot) VALUES(?,?,?,?,?,?,?,?,?)",
         [
           token,
-          input.name,
-          input.phone,
-          input.email,
-          input.notes,
+          entrada.name,
+          entrada.phone,
+          entrada.email,
+          entrada.notes,
           total,
-          site.currency,
-          expiry,
-          JSON.stringify(site),
+          sitio.currency,
+          vencimiento,
+          JSON.stringify(sitio),
         ],
       );
-      for (const { product, qty, sum } of items) {
-        await reserve(c, product.id, qty, { orderId: order.insertId }, expiry);
+      for (const { product: producto, qty: cantidad, sum: suma } of elementos) {
+        await reservar(
+          c,
+          producto.id,
+          cantidad,
+          { orderId: pedido.insertId },
+          vencimiento,
+        );
         await c.query(
           "INSERT INTO sales_lines(order_id,product_id,sku,name,unit,quantity_milli,price_cents,total_cents) VALUES(?,?,?,?,?,?,?,?)",
           [
-            order.insertId,
-            product.id,
-            product.sku,
-            product.name,
-            product.unit,
-            qty,
-            product.price_cents,
-            sum,
+            pedido.insertId,
+            producto.id,
+            producto.sku,
+            producto.name,
+            producto.unit,
+            cantidad,
+            producto.price_cents,
+            suma,
           ],
         );
       }
       await c.query(
         "UPDATE checkout_requests SET order_id=? WHERE idempotency_key=?",
-        [order.insertId, key],
+        [pedido.insertId, clave],
       );
-      await audit(c, null, "ORDER_CREATED", "sale", order.insertId);
+      await auditoria(c, null, "ORDER_CREATED", "sale", pedido.insertId);
       return {
-        id: order.insertId,
+        id: pedido.insertId,
         public_token: token,
         total_cents: total,
-        currency: site.currency,
-        salePrefix: site.salePrefix,
+        currency: sitio.currency,
+        salePrefix: sitio.salePrefix,
       };
     });
     r.status(201).json({
-      number: output.salePrefix + "-" + String(output.id).padStart(6, "0"),
-      totalCents: output.total_cents,
-      currency: output.currency,
+      number: salida.salePrefix + "-" + String(salida.id).padStart(6, "0"),
+      totalCents: salida.total_cents,
+      currency: salida.currency,
       message:
         "Pedido recibido. El personal confirmará disponibilidad, pago y retiro.",
     });
   });
-  app.use("/api/v1", requireUser);
-  app.use("/api/v1", operations);
-  app.use("/api/v1", purchasing);
-  app.get("/api/v1/dashboard", async (q, r) => {
-    const c = database();
-    const products = await c.query("SELECT COUNT(*) AS total FROM products");
-    const services = await c.query(
+  aplicacion.use("/api/v1", requerirUsuario);
+  aplicacion.use("/api/v1", operaciones);
+  aplicacion.use("/api/v1", purchasing);
+  aplicacion.get("/api/v1/dashboard", async (q, r) => {
+    const c = baseDatos();
+    const productos = await c.query("SELECT COUNT(*) AS total FROM products");
+    const servicios = await c.query(
       "SELECT COUNT(*) AS total FROM service_records WHERE status NOT IN ('DELIVERED','CANCELLED')",
     );
-    const result: any = {
-      products: products[0].total,
-      services: services[0].total,
+    const resultado: any = {
+      products: productos[0].total,
+      services: servicios[0].total,
     };
     if (q.user!.role !== "TECHNICIAN") {
-      const sales = await c.query(
+      const ventas = await c.query(
         "SELECT COUNT(*) AS total,COALESCE(SUM(total_cents),0) AS amount FROM sales_orders WHERE status NOT IN ('CANCELLED','EXPIRED')",
       );
-      result.orders = sales[0].total;
-      result.amount = Number(sales[0].amount);
+      resultado.orders = ventas[0].total;
+      resultado.amount = Number(ventas[0].amount);
     }
-    r.json(result);
+    r.json(resultado);
   });
-  app.get("/api/v1/staff/settings", async (_q, r) => {
-    const { taxId: _taxId, ...rest } = await settings();
+  aplicacion.get("/api/v1/staff/settings", async (_q, r) => {
+    const { taxId: _taxId, ...rest } = await leerConfiguracion();
     r.json(rest);
   });
-  app.get("/api/v1/settings", admin, async (_q, r) => r.json(await settings()));
-  app.put("/api/v1/settings", admin, async (q, r) => {
-    const input = settingsUpdateSchema.parse(q.body);
-    await transaction(async (c) => {
-      const old = await settings(c);
-      if (old.currency !== input.currency) {
+  aplicacion.get("/api/v1/settings", soloAdmin, async (_q, r) =>
+    r.json(await leerConfiguracion()),
+  );
+  aplicacion.put("/api/v1/settings", soloAdmin, async (q, r) => {
+    const entrada = settingsUpdateSchema.parse(q.body);
+    await transaccion(async (c) => {
+      const anterior = await leerConfiguracion(c);
+      if (anterior.currency !== entrada.currency) {
         const n = await c.query("SELECT COUNT(*) AS total FROM products");
         if (n[0].total)
-          fail(
+          fallar(
             409,
             "Cambiar moneda con productos existentes requiere migración de precios",
           );
       }
       await c.query("UPDATE app_settings SET payload=? WHERE id=1", [
-        JSON.stringify(input),
+        JSON.stringify(entrada),
       ]);
-      await audit(c, q.user!.id, "SETTINGS_UPDATED", "settings", 1);
+      await auditoria(c, q.user!.id, "SETTINGS_UPDATED", "settings", 1);
     });
-    r.json(input);
+    r.json(entrada);
   });
-  app.get("/api/v1/products", async (_q, r) => {
-    const rows = await database().query(
-      productSelect + " ORDER BY p.id DESC LIMIT 500",
+  aplicacion.get("/api/v1/products", async (_q, r) => {
+    const filas = await baseDatos().query(
+      consultaProductos + " ORDER BY p.id DESC LIMIT 500",
     );
-    r.json(rows.map(productDto));
+    r.json(filas.map(productoDto));
   });
-  app.post("/api/v1/products", admin, async (q, r) => {
+  aplicacion.post("/api/v1/products", soloAdmin, async (q, r) => {
     const p = productSchema.parse(q.body);
-    const newId = await transaction(async (c) => {
-      const result = await c.query(
+    const idNuevo = await transaccion(async (c) => {
+      const resultado = await c.query(
         "INSERT INTO products(sku,slug,name,category,brand,description,compatibility,image_url,unit,quantity_precision,price_cents,published,featured,active) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         [
           p.sku,
@@ -455,30 +474,36 @@ export function createApp() {
           p.active,
         ],
       );
-      await audit(c, q.user!.id, "PRODUCT_CREATED", "product", result.insertId);
-      return result.insertId;
-    });
-    r.status(201).json({ id: newId });
-  });
-  app.put("/api/v1/products/:id", admin, async (q, r) => {
-    const productId = id(q.params.id);
-    const p = productSchema.parse(q.body);
-    await transaction(async (c) => {
-      const rows = await c.query(
-        "SELECT quantity_precision,unit FROM products WHERE id=? FOR UPDATE",
-        [productId],
+      await auditoria(
+        c,
+        q.user!.id,
+        "PRODUCT_CREATED",
+        "product",
+        resultado.insertId,
       );
-      if (!rows.length) fail(404, "Producto no encontrado");
+      return resultado.insertId;
+    });
+    r.status(201).json({ id: idNuevo });
+  });
+  aplicacion.put("/api/v1/products/:id", soloAdmin, async (q, r) => {
+    const idProducto = identificador(q.params.id);
+    const p = productSchema.parse(q.body);
+    await transaccion(async (c) => {
+      const filas = await c.query(
+        "SELECT quantity_precision,unit FROM products WHERE id=? FOR UPDATE",
+        [idProducto],
+      );
+      if (!filas.length) fallar(404, "Producto no encontrado");
       if (
-        rows[0].quantity_precision !== p.precision ||
-        rows[0].unit !== p.unit
+        filas[0].quantity_precision !== p.precision ||
+        filas[0].unit !== p.unit
       ) {
-        const used = await c.query(
+        const usado = await c.query(
           "SELECT id FROM stock_movements WHERE product_id=? LIMIT 1",
-          [productId],
+          [idProducto],
         );
-        if (used.length)
-          fail(
+        if (usado.length)
+          fallar(
             409,
             "La unidad y precisión de un SKU con movimientos son inmutables",
           );
@@ -500,38 +525,38 @@ export function createApp() {
           p.published,
           p.featured,
           p.active,
-          productId,
+          idProducto,
         ],
       );
-      await audit(c, q.user!.id, "PRODUCT_UPDATED", "product", productId);
+      await auditoria(c, q.user!.id, "PRODUCT_UPDATED", "product", idProducto);
     });
     r.status(204).end();
   });
-  app.get("/api/v1/warehouses", async (_q, r) =>
-    r.json(await database().query("SELECT * FROM warehouses ORDER BY id")),
+  aplicacion.get("/api/v1/warehouses", async (_q, r) =>
+    r.json(await baseDatos().query("SELECT * FROM warehouses ORDER BY id")),
   );
-  app.post("/api/v1/warehouses", admin, async (q, r) => {
+  aplicacion.post("/api/v1/warehouses", soloAdmin, async (q, r) => {
     const v = z
       .object({ name: text(100).min(2), webEnabled: z.boolean() })
       .parse(q.body);
-    const newId = await transaction(async (c) => {
-      const result = await c.query(
+    const idNuevo = await transaccion(async (c) => {
+      const resultado = await c.query(
         "INSERT INTO warehouses(name,web_enabled) VALUES(?,?)",
         [v.name, v.webEnabled],
       );
-      await audit(
+      await auditoria(
         c,
         q.user!.id,
         "WAREHOUSE_CREATED",
         "warehouse",
-        result.insertId,
+        resultado.insertId,
       );
-      return result.insertId;
+      return resultado.insertId;
     });
-    r.status(201).json({ id: newId });
+    r.status(201).json({ id: idNuevo });
   });
-  app.put("/api/v1/warehouses/:id", admin, async (q, r) => {
-    const warehouseId = id(q.params.id);
+  aplicacion.put("/api/v1/warehouses/:id", soloAdmin, async (q, r) => {
+    const idAlmacen = identificador(q.params.id);
     const v = z
       .object({
         name: text(100).min(2),
@@ -539,45 +564,45 @@ export function createApp() {
         active: z.boolean(),
       })
       .parse(q.body);
-    await transaction(async (c) => {
-      const rows = await c.query(
+    await transaccion(async (c) => {
+      const filas = await c.query(
         "SELECT id,active FROM warehouses WHERE id=? FOR UPDATE",
-        [warehouseId],
+        [idAlmacen],
       );
-      if (!rows.length) fail(404, "Almacén no encontrado");
-      if (rows[0].active && !v.active) {
-        const active = await c.query(
+      if (!filas.length) fallar(404, "Almacén no encontrado");
+      if (filas[0].active && !v.active) {
+        const activo = await c.query(
           "SELECT id FROM warehouses WHERE active=TRUE FOR UPDATE",
         );
-        if (active.length < 2)
-          fail(409, "Conservar al menos un almacén activo");
+        if (activo.length < 2)
+          fallar(409, "Conservar al menos un almacén activo");
       }
       await c.query(
         "UPDATE warehouses SET name=?,web_enabled=?,active=? WHERE id=?",
-        [v.name, v.webEnabled, v.active, warehouseId],
+        [v.name, v.webEnabled, v.active, idAlmacen],
       );
-      await audit(
+      await auditoria(
         c,
         q.user!.id,
         "WAREHOUSE_UPDATED",
         "warehouse",
-        warehouseId,
+        idAlmacen,
         { active: v.active, webEnabled: v.webEnabled },
       );
     });
     r.status(204).end();
   });
-  app.get("/api/v1/inventory", operator, async (_q, r) => {
-    const balances = await database().query(
+  aplicacion.get("/api/v1/inventory", adminOAsesor, async (_q, r) => {
+    const saldos = await baseDatos().query(
       "SELECT b.*,p.sku,p.name,p.unit,w.name AS warehouse,COALESCE((SELECT SUM(quantity_milli) FROM stock_reservations r WHERE r.product_id=b.product_id AND r.warehouse_id=b.warehouse_id AND r.status='ACTIVE' AND r.expires_at>UTC_TIMESTAMP()),0) AS reserved_milli FROM stock_balances b JOIN products p ON p.id=b.product_id JOIN warehouses w ON w.id=b.warehouse_id ORDER BY p.name,w.id",
     );
-    const movements = await database().query(
+    const movimientos = await baseDatos().query(
       "SELECT m.*,p.name,p.sku,w.name AS warehouse FROM stock_movements m JOIN products p ON p.id=m.product_id JOIN warehouses w ON w.id=m.warehouse_id ORDER BY m.id DESC LIMIT 100",
     );
-    r.json({ balances, movements });
+    r.json({ balances: saldos, movements: movimientos });
   });
-  app.post("/api/v1/inventory/movements", admin, async (q, r) => {
-    const input = z
+  aplicacion.post("/api/v1/inventory/movements", soloAdmin, async (q, r) => {
+    const entrada = z
       .object({
         productId: z.number().int().positive(),
         warehouseId: z.number().int().positive(),
@@ -587,235 +612,237 @@ export function createApp() {
         reason: text(500).min(3),
       })
       .parse(q.body);
-    const key = uuidKey(q);
-    const hash = hashToken(JSON.stringify(input));
-    await transaction(async (c) => {
+    const clave = claveUuid(q);
+    const hash = hashToken(JSON.stringify(entrada));
+    await transaccion(async (c) => {
       await c.query(
         "INSERT IGNORE INTO checkout_requests(idempotency_key,request_hash) VALUES(?,?)",
-        ["movement_" + key, hash],
+        ["movement_" + clave, hash],
       );
-      const request = await c.query(
+      const solicitud = await c.query(
         "SELECT * FROM checkout_requests WHERE idempotency_key=? FOR UPDATE",
-        ["movement_" + key],
+        ["movement_" + clave],
       );
-      if (request[0].request_hash !== hash)
-        fail(409, "Clave reutilizada con datos distintos");
-      const existing = await c.query(
+      if (solicitud[0].request_hash !== hash)
+        fallar(409, "Clave reutilizada con datos distintos");
+      const existente = await c.query(
         "SELECT id FROM stock_movements WHERE origin_key=?",
-        ["manual:" + key],
+        ["manual:" + clave],
       );
-      if (existing.length) return;
-      const rows = await c.query(
+      if (existente.length) return;
+      const filas = await c.query(
         "SELECT quantity_precision FROM products WHERE id=? AND active=TRUE",
-        [input.productId],
+        [entrada.productId],
       );
-      if (!rows.length) fail(404, "Producto inactivo");
-      const requiredWarehouses =
-        input.kind === "TRANSFER"
-          ? [input.warehouseId, input.targetWarehouseId!]
-          : [input.warehouseId];
-      const activeWarehouses = await c.query(
-        `SELECT id FROM warehouses WHERE id IN (${requiredWarehouses
+      if (!filas.length) fallar(404, "Producto inactivo");
+      const almacenesRequeridos =
+        entrada.kind === "TRANSFER"
+          ? [entrada.warehouseId, entrada.targetWarehouseId!]
+          : [entrada.warehouseId];
+      const almacenesActivos = await c.query(
+        `SELECT id FROM warehouses WHERE id IN (${almacenesRequeridos
           .map(() => "?")
           .join(",")}) AND active=TRUE`,
-        requiredWarehouses,
+        almacenesRequeridos,
       );
-      if (activeWarehouses.length !== requiredWarehouses.length)
-        fail(409, "El almacén seleccionado está inactivo");
-      const amount = toMilli(input.quantity);
-      validatePrecision(amount, rows[0].quantity_precision);
-      if (input.kind === "TRANSFER") {
+      if (almacenesActivos.length !== almacenesRequeridos.length)
+        fallar(409, "El almacén seleccionado está inactivo");
+      const importe = toMilli(entrada.quantity);
+      validarPrecision(importe, filas[0].quantity_precision);
+      if (entrada.kind === "TRANSFER") {
         if (
-          !input.targetWarehouseId ||
-          input.targetWarehouseId === input.warehouseId
+          !entrada.targetWarehouseId ||
+          entrada.targetWarehouseId === entrada.warehouseId
         )
-          fail(400, "Selecciona otro almacén de destino");
-        for (const w of [input.warehouseId, input.targetWarehouseId].sort(
+          fallar(400, "Selecciona otro almacén de destino");
+        for (const w of [entrada.warehouseId, entrada.targetWarehouseId].sort(
           (a, b) => a - b,
         ))
-          await lockBalance(c, input.productId, w);
+          await bloquearSaldo(c, entrada.productId, w);
       }
-      await changeStock(
+      await cambiarStock(
         c,
-        input.productId,
-        input.warehouseId,
-        input.kind === "IN" ? amount : -amount,
-        input.reason,
-        "manual:" + key,
+        entrada.productId,
+        entrada.warehouseId,
+        entrada.kind === "IN" ? importe : -importe,
+        entrada.reason,
+        "manual:" + clave,
         q.user!.id,
       );
-      if (input.kind === "TRANSFER")
-        await changeStock(
+      if (entrada.kind === "TRANSFER")
+        await cambiarStock(
           c,
-          input.productId,
-          input.targetWarehouseId!,
-          amount,
-          input.reason,
-          "transfer:" + key,
+          entrada.productId,
+          entrada.targetWarehouseId!,
+          importe,
+          entrada.reason,
+          "transfer:" + clave,
           q.user!.id,
         );
     });
     r.status(204).end();
   });
-  app.get("/api/v1/sales", operator, async (_q, r) =>
+  aplicacion.get("/api/v1/sales", adminOAsesor, async (_q, r) =>
     r.json(
-      await database().query(
+      await baseDatos().query(
         "SELECT id,customer_name,phone,email,notes,status,total_cents,payment_cents,currency,expires_at,created_at,JSON_UNQUOTE(JSON_EXTRACT(settings_snapshot,'$.salePrefix')) AS sale_prefix FROM sales_orders ORDER BY id DESC LIMIT 200",
       ),
     ),
   );
-  app.get("/api/v1/sales/:id", operator, async (q, r) => {
-    const orderId = id(q.params.id);
-    const rows = await database().query(
+  aplicacion.get("/api/v1/sales/:id", adminOAsesor, async (q, r) => {
+    const idPedido = identificador(q.params.id);
+    const filas = await baseDatos().query(
       "SELECT id,customer_name,phone,email,notes,status,total_cents,payment_cents,currency,expires_at,created_at,JSON_UNQUOTE(JSON_EXTRACT(settings_snapshot,'$.salePrefix')) AS sale_prefix FROM sales_orders WHERE id=?",
-      [orderId],
+      [idPedido],
     );
-    if (!rows.length) fail(404, "Pedido no encontrado");
+    if (!filas.length) fallar(404, "Pedido no encontrado");
     r.json({
-      ...rows[0],
-      lines: await database().query(
+      ...filas[0],
+      lines: await baseDatos().query(
         "SELECT * FROM sales_lines WHERE order_id=?",
-        [orderId],
+        [idPedido],
       ),
-      payments: await database().query(
+      payments: await baseDatos().query(
         "SELECT id,amount_cents,reference,created_at FROM payments WHERE order_id=?",
-        [orderId],
+        [idPedido],
       ),
     });
   });
-  app.post("/api/v1/sales/:id/status", operator, async (q, r) => {
-    const orderId = id(q.params.id);
-    const status = z
+  aplicacion.post("/api/v1/sales/:id/status", adminOAsesor, async (q, r) => {
+    const idPedido = identificador(q.params.id);
+    const estado = z
       .enum(["CONFIRMED", "READY", "DELIVERED", "CANCELLED"])
       .parse(q.body.status);
-    await transaction(async (c) => {
-      const rows = await c.query(
+    await transaccion(async (c) => {
+      const filas = await c.query(
         "SELECT *,expires_at<=UTC_TIMESTAMP() AS expired FROM sales_orders WHERE id=? FOR UPDATE",
-        [orderId],
+        [idPedido],
       );
-      if (!rows.length) fail(404, "Pedido no encontrado");
-      const order = rows[0];
-      if (order.status === status) return;
-      if (["DELIVERED", "CANCELLED", "EXPIRED"].includes(order.status))
-        fail(409, "El pedido ya está cerrado");
-      if (status === "CANCELLED") {
-        if (order.payment_cents)
-          fail(
+      if (!filas.length) fallar(404, "Pedido no encontrado");
+      const pedido = filas[0];
+      if (pedido.status === estado) return;
+      if (["DELIVERED", "CANCELLED", "EXPIRED"].includes(pedido.status))
+        fallar(409, "El pedido ya está cerrado");
+      if (estado === "CANCELLED") {
+        if (pedido.payment_cents)
+          fallar(
             409,
             "Pedido con pagos: registrar y verificar el reembolso antes de cancelar",
           );
         await c.query(
           "UPDATE stock_reservations SET status='RELEASED' WHERE order_id=? AND status='ACTIVE'",
-          [orderId],
+          [idPedido],
         );
       } else {
-        if (order.expired)
-          fail(
+        if (pedido.expired)
+          fallar(
             409,
             "La reserva del pedido ha vencido; cancela el pedido y vuelve a solicitarlo",
           );
         if (
-          (status === "CONFIRMED" && order.status !== "PENDING") ||
-          (status === "READY" && order.status !== "CONFIRMED") ||
-          (status === "DELIVERED" && order.status !== "READY")
+          (estado === "CONFIRMED" && pedido.status !== "PENDING") ||
+          (estado === "READY" && pedido.status !== "CONFIRMED") ||
+          (estado === "DELIVERED" && pedido.status !== "READY")
         )
-          fail(409, "Transición no permitida");
-        if (status === "DELIVERED") {
-          if (order.payment_cents !== order.total_cents)
-            fail(409, "Registra el pago completo antes de entregar");
-          await consumeReservations(c, { orderId }, q.user!.id);
+          fallar(409, "Transición no permitida");
+        if (estado === "DELIVERED") {
+          if (pedido.payment_cents !== pedido.total_cents)
+            fallar(409, "Registra el pago completo antes de entregar");
+          await consumirReservas(c, { orderId: idPedido }, q.user!.id);
         }
       }
       await c.query("UPDATE sales_orders SET status=? WHERE id=?", [
-        status,
-        orderId,
+        estado,
+        idPedido,
       ]);
-      await audit(c, q.user!.id, "SALE_" + status, "sale", orderId);
+      await auditoria(c, q.user!.id, "SALE_" + estado, "sale", idPedido);
     });
     r.status(204).end();
   });
-  app.post("/api/v1/sales/:id/payments", operator, async (q, r) => {
-    const orderId = id(q.params.id);
+  aplicacion.post("/api/v1/sales/:id/payments", adminOAsesor, async (q, r) => {
+    const idPedido = identificador(q.params.id);
     const v = z
       .object({ amount: money, reference: text(200).min(3) })
       .parse(q.body);
-    const amount = toCents(v.amount);
-    if (!amount) fail(400, "El pago debe ser positivo");
-    const key = uuidKey(q);
-    await transaction(async (c) => {
-      const orders = await c.query(
+    const importe = toCents(v.amount);
+    if (!importe) fallar(400, "El pago debe ser positivo");
+    const clave = claveUuid(q);
+    await transaccion(async (c) => {
+      const pedidos = await c.query(
         "SELECT *,expires_at<=UTC_TIMESTAMP() AS expired FROM sales_orders WHERE id=? FOR UPDATE",
-        [orderId],
+        [idPedido],
       );
-      if (!orders.length) fail(404, "Pedido no encontrado");
-      const existing = await c.query(
+      if (!pedidos.length) fallar(404, "Pedido no encontrado");
+      const existente = await c.query(
         "SELECT order_id,amount_cents,reference FROM payments WHERE idempotency_key=?",
-        [key],
+        [clave],
       );
-      if (existing.length) {
+      if (existente.length) {
         if (
-          existing[0].order_id !== orderId ||
-          existing[0].amount_cents !== amount ||
-          existing[0].reference !== v.reference
+          existente[0].order_id !== idPedido ||
+          existente[0].amount_cents !== importe ||
+          existente[0].reference !== v.reference
         )
-          fail(409, "Clave reutilizada");
+          fallar(409, "Clave reutilizada");
         return;
       }
-      const o = orders[0];
+      const o = pedidos[0];
       if (!["CONFIRMED", "READY"].includes(o.status) || o.expired)
-        fail(
+        fallar(
           409,
           "Solo se registra pago para un pedido confirmado con reserva vigente",
         );
-      if (o.payment_cents + amount > o.total_cents)
-        fail(400, "El pago supera el saldo");
+      if (o.payment_cents + importe > o.total_cents)
+        fallar(400, "El pago supera el saldo");
       await c.query(
         "INSERT INTO payments(order_id,amount_cents,reference,idempotency_key,user_id) VALUES(?,?,?,?,?)",
-        [orderId, amount, v.reference, key, q.user!.id],
+        [idPedido, importe, v.reference, clave, q.user!.id],
       );
       await c.query(
         "UPDATE sales_orders SET payment_cents=payment_cents+? WHERE id=?",
-        [amount, orderId],
+        [importe, idPedido],
       );
       // Un pago mantiene el compromiso de stock hasta entregar o reembolsar/cancelar.
       await c.query(
         "UPDATE sales_orders SET expires_at='9999-12-31 23:59:59' WHERE id=?",
-        [orderId],
+        [idPedido],
       );
       await c.query(
         "UPDATE stock_reservations SET expires_at='9999-12-31 23:59:59' WHERE order_id=? AND status='ACTIVE'",
-        [orderId],
+        [idPedido],
       );
-      await audit(c, q.user!.id, "PAYMENT_REGISTERED", "sale", orderId, {
-        amount,
+      await auditoria(c, q.user!.id, "PAYMENT_REGISTERED", "sale", idPedido, {
+        amount: importe,
       });
     });
     r.status(204).end();
   });
-  app.get("/api/v1/services", async (_q, r) =>
+  aplicacion.get("/api/v1/services", async (_q, r) =>
     r.json(
-      await database().query(
+      await baseDatos().query(
         "SELECT s.id,s.status,s.created_at,c.name AS customer,v.plate,JSON_UNQUOTE(JSON_EXTRACT(s.snapshot,'$.kind')) AS kind,JSON_UNQUOTE(JSON_EXTRACT(s.workshop_snapshot,'$.orderPrefix')) AS order_prefix FROM service_records s JOIN customers c ON c.id=s.customer_id JOIN vehicles v ON v.id=s.vehicle_id ORDER BY s.id DESC LIMIT 200",
       ),
     ),
   );
-  app.post("/api/v1/services", operator, async (q, r) => {
+  aplicacion.post("/api/v1/services", adminOAsesor, async (q, r) => {
     const v = serviceSchema.parse(q.body);
     if (v.inventory.some((x) => x.answer === "PENDIENTE"))
-      fail(400, "Completa el inventario antes de confirmar recepción");
-    const serviceId = await transaction(async (c) => {
-      const profile = await settings(c);
-      const submitted = v.inventory.map((x) => x.name);
+      fallar(400, "Completa el inventario antes de confirmar recepción");
+    const idServicio = await transaccion(async (c) => {
+      const perfil = await leerConfiguracion(c);
+      const enviado = v.inventory.map((x) => x.name);
       if (
-        submitted.length !== profile.inventoryItems.length ||
-        new Set(submitted).size !== submitted.length ||
-        profile.inventoryItems.some((name: string) => !submitted.includes(name))
+        enviado.length !== perfil.inventoryItems.length ||
+        new Set(enviado).size !== enviado.length ||
+        perfil.inventoryItems.some(
+          (nombre: string) => !enviado.includes(nombre),
+        )
       )
-        fail(
+        fallar(
           400,
           "El inventario cambió. Actualiza el formulario antes de confirmar.",
         );
-      const customer = await c.query(
+      const cliente = await c.query(
         "INSERT INTO customers(name,document_number,phone,email) VALUES(?,?,?,?)",
         [v.customer, v.document, v.phone, v.email],
       );
@@ -823,48 +850,54 @@ export function createApp() {
         "INSERT INTO vehicles(plate,brand,model,payload) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
         [v.plate.toUpperCase(), v.brand, v.model, JSON.stringify(v)],
       );
-      const vehicle = await c.query("SELECT id FROM vehicles WHERE plate=?", [
+      const vehiculo = await c.query("SELECT id FROM vehicles WHERE plate=?", [
         v.plate.toUpperCase(),
       ]);
       const s = await c.query(
         "INSERT INTO service_records(customer_id,vehicle_id,snapshot,workshop_snapshot,work_notes,verification,delivery_notes,created_by) VALUES(?,?,?,?, '', '', '',?)",
         [
-          customer.insertId,
-          vehicle[0].id,
+          cliente.insertId,
+          vehiculo[0].id,
           JSON.stringify({
             ...v,
             plate: v.plate.toUpperCase(),
             authorizationAt: new Date().toISOString(),
           }),
-          JSON.stringify(await settings(c)),
+          JSON.stringify(await leerConfiguracion(c)),
           q.user!.id,
         ],
       );
-      await audit(c, q.user!.id, "CHECKLIST_CREATED", "service", s.insertId);
+      await auditoria(
+        c,
+        q.user!.id,
+        "CHECKLIST_CREATED",
+        "service",
+        s.insertId,
+      );
       return s.insertId;
     });
-    r.status(201).json({ id: serviceId });
+    r.status(201).json({ id: idServicio });
   });
-  app.get("/api/v1/services/:id", async (q, r) => {
-    const serviceId = id(q.params.id);
-    const rows = await database().query(
+  aplicacion.get("/api/v1/services/:id", async (q, r) => {
+    const idServicio = identificador(q.params.id);
+    const filas = await baseDatos().query(
       "SELECT * FROM service_records WHERE id=?",
-      [serviceId],
+      [idServicio],
     );
-    if (!rows.length) fail(404, "Expediente no encontrado");
-    const materials = await database().query(
+    if (!filas.length) fallar(404, "Expediente no encontrado");
+    const materiales = await baseDatos().query(
       "SELECT r.*,p.name,p.sku,p.unit FROM stock_reservations r JOIN products p ON p.id=r.product_id WHERE r.service_id=? ORDER BY r.id",
-      [serviceId],
+      [idServicio],
     );
     r.json({
-      ...rows[0],
-      snapshot: parseJson(rows[0].snapshot),
-      workshop: parseJson(rows[0].workshop_snapshot),
-      materials,
+      ...filas[0],
+      snapshot: parsearJson(filas[0].snapshot),
+      workshop: parsearJson(filas[0].workshop_snapshot),
+      materials: materiales,
     });
   });
-  app.put("/api/v1/services/:id", async (q, r) => {
-    const serviceId = id(q.params.id);
+  aplicacion.put("/api/v1/services/:id", async (q, r) => {
+    const idServicio = identificador(q.params.id);
     const v = z
       .object({
         status: z.string(),
@@ -874,43 +907,43 @@ export function createApp() {
         deliveredTo: text(160),
       })
       .parse(q.body);
-    await transaction(async (c) => {
-      const rows = await c.query(
+    await transaccion(async (c) => {
+      const filas = await c.query(
         "SELECT * FROM service_records WHERE id=? FOR UPDATE",
-        [serviceId],
+        [idServicio],
       );
-      if (!rows.length) fail(404, "Expediente no encontrado");
-      const old = rows[0];
-      if (["DELIVERED", "CANCELLED"].includes(old.status))
-        fail(409, "Expediente cerrado");
+      if (!filas.length) fallar(404, "Expediente no encontrado");
+      const anterior = filas[0];
+      if (["DELIVERED", "CANCELLED"].includes(anterior.status))
+        fallar(409, "Expediente cerrado");
       if (
-        v.status !== old.status &&
-        !serviceTransitions[old.status]?.includes(v.status)
+        v.status !== anterior.status &&
+        !serviceTransitions[anterior.status]?.includes(v.status)
       )
-        fail(409, "Transición no permitida");
+        fallar(409, "Transición no permitida");
       if (
         q.user!.role === "TECHNICIAN" &&
         ["DELIVERED", "CANCELLED"].includes(v.status)
       )
-        fail(403, "Solo atención o administración cierra el servicio");
+        fallar(403, "Solo atención o administración cierra el servicio");
       if (v.status === "READY" && !v.verification.trim())
-        fail(400, "Registra la verificación antes de marcar listo");
+        fallar(400, "Registra la verificación antes de marcar listo");
       if (v.status === "DELIVERED" && (!v.deliveredTo || !v.deliveryNotes))
-        fail(400, "Registra persona de retiro y conformidad");
+        fallar(400, "Registra persona de retiro y conformidad");
       if (["DELIVERED", "CANCELLED"].includes(v.status)) {
-        const held = await c.query(
+        const retenido = await c.query(
           "SELECT id FROM stock_reservations WHERE service_id=? AND status='ACTIVE'",
-          [serviceId],
+          [idServicio],
         );
-        if (v.status === "DELIVERED" && held.length)
-          fail(
+        if (v.status === "DELIVERED" && retenido.length)
+          fallar(
             409,
             "Consume o libera todos los materiales reservados antes de entregar",
           );
         if (v.status === "CANCELLED")
           await c.query(
             "UPDATE stock_reservations SET status='RELEASED' WHERE service_id=? AND status='ACTIVE'",
-            [serviceId],
+            [idServicio],
           );
       }
       await c.query(
@@ -922,97 +955,111 @@ export function createApp() {
           v.deliveryNotes,
           v.deliveredTo,
           v.status,
-          serviceId,
+          idServicio,
         ],
       );
-      await audit(c, q.user!.id, "SERVICE_UPDATED", "service", serviceId, {
-        from: old.status,
+      await auditoria(c, q.user!.id, "SERVICE_UPDATED", "service", idServicio, {
+        from: anterior.status,
         to: v.status,
       });
     });
     r.status(204).end();
   });
-  app.post("/api/v1/services/:id/materials", operator, async (q, r) => {
-    const serviceId = id(q.params.id);
-    const v = z
-      .object({
-        productId: z.number().int().positive().optional(),
-        quantity: quantity.optional(),
-        action: z.enum(["RESERVE", "CONSUME", "RELEASE"]),
-      })
-      .refine(
-        (x) =>
-          x.action !== "RESERVE" ||
-          (x.productId !== undefined && x.quantity !== undefined),
-        "Indica producto y cantidad para reservar",
-      )
-      .parse(q.body);
-    const materialKey = v.action === "RESERVE" ? uuidKey(q) : null;
-    await transaction(async (c) => {
-      const s = await c.query(
-        "SELECT status FROM service_records WHERE id=? FOR UPDATE",
-        [serviceId],
-      );
-      if (!s.length || ["DELIVERED", "CANCELLED"].includes(s[0].status))
-        fail(409, "El servicio no está abierto");
-      if (v.action === "RESERVE") {
-        const requestHash = hashToken(JSON.stringify({ serviceId, ...v }));
-        const previous = await c.query(
-          "SELECT request_hash FROM operation_requests WHERE request_key=?",
-          ["material:" + materialKey],
+  aplicacion.post(
+    "/api/v1/services/:id/materials",
+    adminOAsesor,
+    async (q, r) => {
+      const idServicio = identificador(q.params.id);
+      const v = z
+        .object({
+          productId: z.number().int().positive().optional(),
+          quantity: quantity.optional(),
+          action: z.enum(["RESERVE", "CONSUME", "RELEASE"]),
+        })
+        .refine(
+          (x) =>
+            x.action !== "RESERVE" ||
+            (x.productId !== undefined && x.quantity !== undefined),
+          "Indica producto y cantidad para reservar",
+        )
+        .parse(q.body);
+      const claveMaterial = v.action === "RESERVE" ? claveUuid(q) : null;
+      await transaccion(async (c) => {
+        const s = await c.query(
+          "SELECT status FROM service_records WHERE id=? FOR UPDATE",
+          [idServicio],
         );
-        if (previous.length) {
-          if (previous[0].request_hash !== requestHash)
-            fail(409, "Clave reutilizada con otros datos");
-          return;
-        }
-        await c.query(
-          "INSERT INTO operation_requests(request_key,request_hash) VALUES(?,?)",
-          ["material:" + materialKey, requestHash],
-        );
-        const rows = await c.query(
-          "SELECT quantity_precision FROM products WHERE id=? AND active=TRUE",
-          [v.productId!],
-        );
-        if (!rows.length) fail(400, "Producto inactivo");
-        const amount = toMilli(v.quantity!);
-        validatePrecision(amount, rows[0].quantity_precision);
-        await reserve(
-          c,
-          v.productId!,
-          amount,
-          { serviceId },
-          new Date(Date.now() + config.serviceReservationHours * 3600000),
-        );
-      } else if (v.action === "CONSUME") {
-        const consumed = await consumeReservations(
-          c,
-          { serviceId },
-          q.user!.id,
-        );
-        if (!consumed)
-          fail(
-            409,
-            "No hay materiales reservados activos para consumir.",
-            "NO_ACTIVE_RESERVATIONS",
+        if (!s.length || ["DELIVERED", "CANCELLED"].includes(s[0].status))
+          fallar(409, "El servicio no está abierto");
+        if (v.action === "RESERVE") {
+          const hashSolicitud = hashToken(
+            JSON.stringify({ serviceId: idServicio, ...v }),
           );
-      } else
-        await c.query(
-          "UPDATE stock_reservations SET status='RELEASED' WHERE service_id=? AND status='ACTIVE'",
-          [serviceId],
+          const previo = await c.query(
+            "SELECT request_hash FROM operation_requests WHERE request_key=?",
+            ["material:" + claveMaterial],
+          );
+          if (previo.length) {
+            if (previo[0].request_hash !== hashSolicitud)
+              fallar(409, "Clave reutilizada con otros datos");
+            return;
+          }
+          await c.query(
+            "INSERT INTO operation_requests(request_key,request_hash) VALUES(?,?)",
+            ["material:" + claveMaterial, hashSolicitud],
+          );
+          const filas = await c.query(
+            "SELECT quantity_precision FROM products WHERE id=? AND active=TRUE",
+            [v.productId!],
+          );
+          if (!filas.length) fallar(400, "Producto inactivo");
+          const importe = toMilli(v.quantity!);
+          validarPrecision(importe, filas[0].quantity_precision);
+          await reservar(
+            c,
+            v.productId!,
+            importe,
+            { serviceId: idServicio },
+            new Date(
+              Date.now() + configuracion.serviceReservationHours * 3600000,
+            ),
+          );
+        } else if (v.action === "CONSUME") {
+          const consume = await consumirReservas(
+            c,
+            { serviceId: idServicio },
+            q.user!.id,
+          );
+          if (!consume)
+            fallar(
+              409,
+              "No hay materiales reservados activos para consumir.",
+              "NO_ACTIVE_RESERVATIONS",
+            );
+        } else
+          await c.query(
+            "UPDATE stock_reservations SET status='RELEASED' WHERE service_id=? AND status='ACTIVE'",
+            [idServicio],
+          );
+        await auditoria(
+          c,
+          q.user!.id,
+          "MATERIALS_" + v.action,
+          "service",
+          idServicio,
         );
-      await audit(c, q.user!.id, "MATERIALS_" + v.action, "service", serviceId);
-    });
-    r.status(204).end();
-  });
-  app.get("/api/v1/users", admin, async (_q, r) =>
+      });
+      r.status(204).end();
+    },
+  );
+  aplicacion.get("/api/v1/users", soloAdmin, async (_q, r) =>
     r.json(
-      await database().query(
+      await baseDatos().query(
         "SELECT id,name,email,role,active FROM users ORDER BY id",
       ),
     ),
   );
-  app.post("/api/v1/users", admin, async (q, r) => {
+  aplicacion.post("/api/v1/users", soloAdmin, async (q, r) => {
     const v = z
       .object({
         name: text(160).min(2),
@@ -1021,46 +1068,54 @@ export function createApp() {
         password: z.string().min(12).max(128),
       })
       .parse(q.body);
-    const pw = await hashPassword(v.password);
-    await transaction(async (c) => {
-      const result = await c.query(
+    const contrasena = await hashContrasena(v.password);
+    await transaccion(async (c) => {
+      const resultado = await c.query(
         "INSERT INTO users(name,email,password_hash,role) VALUES(?,?,?,?)",
-        [v.name, v.email.toLowerCase(), pw, v.role],
+        [v.name, v.email.toLowerCase(), contrasena, v.role],
       );
-      await audit(c, q.user!.id, "USER_CREATED", "user", result.insertId);
+      await auditoria(
+        c,
+        q.user!.id,
+        "USER_CREATED",
+        "user",
+        resultado.insertId,
+      );
     });
     r.status(201).json({ ok: true });
   });
-  app.get("/api/v1/audit", admin, async (_q, r) =>
+  aplicacion.get("/api/v1/audit", soloAdmin, async (_q, r) =>
     r.json(
-      await database().query(
+      await baseDatos().query(
         "SELECT a.*,u.name AS user_name FROM audit_events a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 200",
       ),
     ),
   );
-  app.use("/api", (_q, r) =>
+  aplicacion.use("/api", (_q, r) =>
     r.status(404).json({ error: "Ruta API no encontrada" }),
   );
   const dist = fileURLToPath(new URL("../../client/dist/", import.meta.url));
   if (existsSync(dist)) {
-    app.use(express.static(dist));
-    app.get(/^(?!\/api(?:\/|$)).*/, (_q, r) => r.sendFile(dist + "index.html"));
+    aplicacion.use(express.static(dist));
+    aplicacion.get(/^(?!\/api(?:\/|$)).*/, (_q, r) =>
+      r.sendFile(dist + "index.html"),
+    );
   }
-  app.use(
+  aplicacion.use(
     (
       error: any,
       _q: express.Request,
       r: express.Response,
       _next: express.NextFunction,
     ) => {
-      const status =
+      const estado =
         error instanceof ZodError
           ? 400
           : error.status ||
             (error.code === "ER_DUP_ENTRY" && 409) ||
             (error.type === "entity.too.large" && 413) ||
             503;
-      const message =
+      const mensaje =
         error instanceof ZodError
           ? error.issues
               .map((x) => x.path.join(".") + ": " + x.message)
@@ -1070,11 +1125,11 @@ export function createApp() {
             : error.code === "ER_DUP_ENTRY"
               ? "Ya existe un registro con ese identificador"
               : "No se pudo completar la operación. Verifica el servicio y la base de datos.";
-      r.status(status).json({
-        error: message,
+      r.status(estado).json({
+        error: mensaje,
         code: error.status ? error.code || "REQUEST_ERROR" : "SERVICE_ERROR",
       });
     },
   );
-  return app;
+  return aplicacion;
 }

@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import mariadb from "mariadb";
 import { randomUUID } from "node:crypto";
 import "./config.js";
-import { createApp } from "./app.js";
-import { database, closeDatabase } from "./db.js";
-import { migrate } from "./migrate.js";
+import { crearAplicacion } from "./app.js";
+import { baseDatos, cerrarBaseDatos } from "./db.js";
+import { migrar } from "./migrate.js";
 import { once } from "node:events";
 import { inventoryDefaults } from "@taller/shared";
-import { maintenance } from "./maintenance.js";
+import { mantenimiento } from "./maintenance.js";
 import { resolve } from "node:path";
 
 test(
@@ -30,13 +30,13 @@ test(
     process.env.DB_NAME = testName;
     process.env.BOOTSTRAP_TOKEN = randomUUID() + randomUUID();
     process.env.UPLOAD_DIR = resolve("tmp", testName);
-    const server = createApp().listen(0, "127.0.0.1");
+    const server = crearAplicacion().listen(0, "127.0.0.1");
     await once(server, "listening");
     const address = server.address() as { port: number };
     const base = "http://127.0.0.1:" + address.port + "/api/v1";
     t.after(async () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
-      await closeDatabase();
+      await cerrarBaseDatos();
       if (!/^gestion_taller_test_[a-f0-9]{32}$/.test(testName))
         throw new Error("Nombre de pruebas inválido");
       await admin.query("DROP DATABASE `" + testName + "`");
@@ -92,9 +92,9 @@ test(
     await t.test(
       "Migraciones recuperables e inicialización sin datos comerciales",
       async () => {
-        await migrate();
-        await migrate();
-        const version = await database().query("SELECT VERSION() AS v");
+        await migrar();
+        await migrar();
+        const version = await baseDatos().query("SELECT VERSION() AS v");
         assert.match(version[0].v, /11\.8\.9/);
         const status = await request("/setup/status");
         assert.equal(status.data.initialized, false);
@@ -315,7 +315,7 @@ test(
           ).status,
           204,
         );
-        const rows = await database().query(
+        const rows = await baseDatos().query(
           "SELECT quantity_milli FROM stock_balances WHERE product_id=?",
           [productId],
         );
@@ -427,7 +427,7 @@ test(
             .status,
           204,
         );
-        const rows = await database().query(
+        const rows = await baseDatos().query(
           "SELECT quantity_milli FROM stock_balances WHERE product_id=?",
           [productId],
         );
@@ -498,7 +498,7 @@ test(
           ).status,
           400,
         );
-        const balance = await database().query(
+        const balance = await baseDatos().query(
           "SELECT quantity_milli FROM stock_balances WHERE product_id=?",
           [productId],
         );
@@ -740,11 +740,11 @@ test(
         assert.equal(o.status, 201);
         assert.match(o.data.number, /^PX-\d{6}$/);
         const oid = Number(o.data.number.slice(3));
-        await database().query(
+        await baseDatos().query(
           "UPDATE sales_orders SET expires_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 MINUTE) WHERE id=?",
           [oid],
         );
-        await database().query(
+        await baseDatos().query(
           "UPDATE stock_reservations SET expires_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 MINUTE) WHERE order_id=?",
           [oid],
         );
@@ -752,20 +752,20 @@ test(
           (x: any) => x.id === pid,
         );
         assert.equal(catalog.availableMilli, 2000);
-        await database().query(
+        await baseDatos().query(
           "INSERT INTO audit_events(action,entity,created_at) VALUES('OLD_EVENT','test',DATE_SUB(UTC_TIMESTAMP(),INTERVAL 400 DAY))",
         );
-        await database().query(
+        await baseDatos().query(
           "INSERT INTO checkout_requests(idempotency_key,request_hash,created_at) VALUES('old-request',?,DATE_SUB(UTC_TIMESTAMP(),INTERVAL 60 DAY))",
           ["a".repeat(64)],
         );
-        const firstRun = await maintenance();
+        const firstRun = await mantenimiento();
         assert.equal(firstRun.expiredOrders, 1);
         assert.ok(firstRun.auditDeleted >= 1);
         assert.ok(firstRun.requestsDeleted >= 1);
         assert.equal(
           (
-            await database().query(
+            await baseDatos().query(
               "SELECT COUNT(*) AS total FROM audit_events WHERE action='OLD_EVENT'",
             )
           )[0].total,
@@ -773,13 +773,13 @@ test(
         );
         assert.equal(
           (
-            await database().query(
+            await baseDatos().query(
               "SELECT COUNT(*) AS total FROM checkout_requests WHERE idempotency_key='old-request'",
             )
           )[0].total,
           0,
         );
-        assert.equal((await maintenance()).expiredOrders, 0);
+        assert.equal((await mantenimiento()).expiredOrders, 0);
         assert.equal((await request("/sales/" + oid)).data.status, "EXPIRED");
         assert.equal(
           (
@@ -877,7 +877,7 @@ test(
         assert.equal(first.status, 201);
         const second = await request("/inventory/receipts", body, { key });
         assert.equal(first.data.id, second.data.id);
-        const rows = await database().query(
+        const rows = await baseDatos().query(
           "SELECT quantity_milli FROM stock_balances WHERE product_id=?",
           [p.data.id],
         );

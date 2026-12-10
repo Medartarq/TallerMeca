@@ -8,7 +8,7 @@ import {
   checkoutSchema,
   serviceTransitions,
 } from "@taller/shared";
-import { hashPassword, verifyPassword } from "./security.js";
+import { hashContrasena, verificarContrasena } from "./security.js";
 test("Cantidades e importes se calculan como enteros, incluyendo fluidos", () => {
   assert.equal(toCents("19.90"), 1990);
   assert.equal(toMilli("0.125"), 125);
@@ -46,9 +46,9 @@ test("El servicio no pasa de recepción directamente a entrega", () => {
   assert.equal(serviceTransitions.DELIVERED.length, 0);
 });
 test("Contraseñas con salt y verificación resistente a comparación temporal", async () => {
-  const a = await hashPassword("Synthetic-Password-2026");
-  const b = await hashPassword("Synthetic-Password-2026");
+  const a = await hashContrasena("Synthetic-Password-2026");
+  const b = await hashContrasena("Synthetic-Password-2026");
   assert.notEqual(a, b);
-  assert.equal(await verifyPassword("Synthetic-Password-2026", a), true);
-  assert.equal(await verifyPassword("Incorrect", a), false);
+  assert.equal(await verificarContrasena("Synthetic-Password-2026", a), true);
+  assert.equal(await verificarContrasena("Incorrect", a), false);
 });

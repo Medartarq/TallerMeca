@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 dotenv.config({ path: fileURLToPath(new URL("../../.env", import.meta.url)) });
-export const config = {
+export const configuracion = {
   production: process.env.NODE_ENV === "production",
   port: z.coerce
     .number()
@@ -44,10 +44,10 @@ export const config = {
     .max(3650)
     .parse(process.env.REQUEST_RETENTION_DAYS || 30),
   trustProxy: (() => {
-    const raw = (process.env.TRUST_PROXY ?? "1").trim().toLowerCase();
-    if (["", "0", "false", "off"].includes(raw)) return false;
-    if (raw === "true") return true;
-    if (/^\d+$/.test(raw)) return Number(raw);
-    return raw;
+    const crudo = (process.env.TRUST_PROXY ?? "1").trim().toLowerCase();
+    if (["", "0", "false", "off"].includes(crudo)) return false;
+    if (crudo === "true") return true;
+    if (/^\d+$/.test(crudo)) return Number(crudo);
+    return crudo;
   })(),
 };
