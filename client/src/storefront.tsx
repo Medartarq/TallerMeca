@@ -4,7 +4,6 @@ import { ProductCard } from "./product-card";
 import {
   ArrowRight,
   ShoppingBag,
-  Menu,
   X,
   ArrowUpRight,
   Wrench,
@@ -94,11 +93,9 @@ export function Storefront() {
           >
             Catálogo <ArrowUpRight size={14} />
           </Link>
-          {isHome && (
-            <Link to="/acceso">
-              Acceso al taller <ArrowUpRight size={14} />
-            </Link>
-          )}
+          <Link to="/acceso">
+            Acceso al taller <ArrowUpRight size={14} />
+          </Link>
         </nav>
         <div className="header-actions">
           {isHome && (
@@ -111,26 +108,15 @@ export function Storefront() {
             <span className="cart-count">{cart.length}</span>
             <span className="desktop">Carrito</span>
           </Link>
-          <Link to="/acceso" className="staff-link">
-            Acceso al taller <ArrowUpRight size={15} />
-          </Link>
           <button
-            className={isHome ? "landing-menu-toggle" : "icon mobile"}
+            className="landing-menu-toggle"
             aria-label="Menú"
             aria-expanded={menu}
             aria-controls="public-navigation"
             onClick={() => setMenu(!menu)}
           >
-            {isHome ? (
-              <>
-                <span>{menu ? "CERRAR" : "MENÚ"}</span>
-                {menu ? <X size={16} /> : <span className="menu-dots">••</span>}
-              </>
-            ) : menu ? (
-              <X />
-            ) : (
-              <Menu />
-            )}
+            <span>{menu ? "CERRAR" : "MENÚ"}</span>
+            {menu ? <X size={16} /> : <span className="menu-dots">••</span>}
           </button>
         </div>
       </header>
